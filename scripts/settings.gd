@@ -8,6 +8,8 @@ var value_label: Label
 var mute_box: CheckBox
 var god_box: CheckBox
 var god_mode := false   # read by main.gd: no damage from enemies or shots
+var unlock_all := false  # read by main.gd: every built level can be started
+var unlock_box: CheckBox
 
 
 func _ready() -> void:
@@ -79,6 +81,12 @@ func _ready() -> void:
 	god_box.focus_mode = Control.FOCUS_NONE
 	god_box.toggled.connect(func(on: bool) -> void: god_mode = on)
 	box.add_child(god_box)
+
+	unlock_box = CheckBox.new()
+	unlock_box.text = "Unlock all levels"
+	unlock_box.focus_mode = Control.FOCUS_NONE
+	unlock_box.toggled.connect(func(on: bool) -> void: unlock_all = on)
+	box.add_child(unlock_box)
 
 
 func _on_volume_changed(v: float) -> void:

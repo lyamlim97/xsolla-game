@@ -30,6 +30,8 @@ var boss_speed := 1.0
 var boss_cd := 1.9           # seconds between attacks (shrinks as the boss is hurt)
 var boss_stun := 1.3
 var boss_attacks: Array = ["leap", "bolt"]
+var boss_special := ""       # signature skill: durian_rain | fire_pillars | stampede | barrage
+var boss_hazards: Array = [] # telegraphed hazards: {kind, skin, x, y, t, tele, fired}
 var enemy_speed := 1.0
 var level_time := 300.0
 var grid := {}               # Vector2i -> String tile type
@@ -49,6 +51,8 @@ const PER_PAGE := 4
 const COLS := 2
 const LEVEL_COUNT := 16     # 4 pages x 4 levels
 var levels: Array = []
+var unlocked := 0            # highest level index the player may start (saved to user://progress.cfg)
+const SAVE_PATH := "user://progress.cfg"
 var menu_sel := 0
 var cur_level := 0
 var t := 0.0
@@ -97,6 +101,7 @@ func _ready() -> void:
 	settings = preload("res://scripts/settings.gd").new()
 	add_child(settings)
 	show_touch = DisplayServer.is_touchscreen_available()
+	load_progress()
 	build_level()
 	reset_player()
 
@@ -174,6 +179,7 @@ func build_level() -> void:
 	boss_cd = float(bd.get("cd", 1.9))
 	boss_stun = float(bd.get("stun", 1.3))
 	boss_attacks = bd.get("attacks", ["leap", "bolt"])
+	boss_special = str(bd.get("special", ""))
 	enemy_speed = float(levels[cur_level].get("enemy_speed", 1.0))
 	level_time = float(levels[cur_level].get("time", 300.0))
 	theme = levels[cur_level]["theme"]
@@ -320,12 +326,50 @@ func menu_move(dx: int, dy: int) -> void:
 
 
 func open_menu() -> void:
+	menu_sel = mini(unlocked, levels.size() - 1)
+	while menu_sel > 0 and not levels[menu_sel]["open"]:
+		menu_sel -= 1
 	state = "menu"
 	touches.clear()
 
 
+## A level can be started if it is built and reached (or "Unlock all levels" is ticked in settings).
+func level_playable(i: int) -> bool:
+	return levels[i]["open"] and (i <= unlocked or settings.unlock_all)
+
+
+func load_progress() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(SAVE_PATH) == OK:
+		unlocked = clampi(int(cfg.get_value("progress", "unlocked", 0)), 0, levels.size() - 1)
+
+
+func save_progress() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("progress", "unlocked", unlocked)
+	cfg.save(SAVE_PATH)
+
+
+## Beating a level opens the next one.
+func unlock_next() -> void:
+	if cur_level + 1 < levels.size() and cur_level + 1 > unlocked:
+		unlocked = cur_level + 1
+		save_progress()
+
+
+func has_next_level() -> bool:
+	return cur_level + 1 < levels.size() and level_playable(cur_level + 1)
+
+
+## Win screen: ENTER / tap goes on to the next level, or replays the last one.
+func advance_from_win() -> void:
+	if has_next_level():
+		cur_level += 1
+	new_game()
+
+
 func start_level(i: int) -> void:
-	if not levels[i]["open"]:
+	if not level_playable(i):
 		return
 	cur_level = i
 	new_game()
@@ -377,7 +421,9 @@ func _input(event: InputEvent) -> void:
 			elif state == "cutscene":
 				cut_t = CUT_ZOOM + CUT_BODY
 				state = "win"
-			elif state == "over" or state == "win":
+			elif state == "win":
+				advance_from_win()
+			elif state == "over":
 				new_game()
 		else:
 			touches.erase(event.index)
@@ -425,7 +471,10 @@ func _input(event: InputEvent) -> void:
 			if k == KEY_M:
 				open_menu()
 			elif confirm:
-				new_game()
+				if state == "win":
+					advance_from_win()
+				else:
+					new_game()
 
 
 func _process(delta: float) -> void:
@@ -616,6 +665,7 @@ func update_play(dt: float) -> void:
 		score += 1000 + bonus
 		popups.append({"pos": p_pos + Vector2(0, -60), "text": "+%d" % (1000 + bonus), "life": 2.0, "col": Color(1, 0.85, 0.2)})
 		state = "cutscene"
+		unlock_next()
 		cut_t = 0.0
 		p_vel = Vector2.ZERO
 		touches.clear()
@@ -765,8 +815,10 @@ func reset_boss() -> void:
 		"hp": boss_hp, "active": false, "stun": 0.0,
 		"dir": -1, "cd": 1.5, "dying": 0.0, "done": false,
 		"tele": 0.0, "rush": false, "salvo": 0, "salvo_t": 0.0,
+		"chain": 0, "pending": false, "rage_seen": 0,
 	}
 	boss_shots.clear()
+	boss_hazards.clear()
 
 
 func update_boss(dt: float) -> void:
@@ -784,6 +836,7 @@ func update_boss(dt: float) -> void:
 	var bp: Vector2 = boss["p"]
 	if boss["dying"] > 0.0:
 		boss["dying"] -= dt
+		boss_hazards.clear()
 		burst(bp + Vector2(randf() * boss_size.x, randf() * boss_size.y), Color(1, 0.6, 0.2), 3, 260.0)
 		if boss["dying"] <= 0.0:
 			boss["done"] = true
@@ -794,6 +847,11 @@ func update_boss(dt: float) -> void:
 
 	# 3 phases by share of HP lost, so any boss HP works (rage 0..2)
 	var rage: int = clampi(int(float(boss_hp - int(boss["hp"])) / float(boss_hp) * 3.0), 0, 2)
+	if rage > int(boss["rage_seen"]):
+		boss["rage_seen"] = rage
+		boss["pending"] = boss_special != ""   # use the signature skill next
+	if update_hazards(dt):
+		return
 	boss["stun"] = maxf(0.0, boss["stun"] - dt)
 	boss["cd"] -= dt
 	var stunned: bool = boss["stun"] > 0.0
@@ -804,6 +862,7 @@ func update_boss(dt: float) -> void:
 		boss["rush"] = false
 		boss["tele"] = 0.0
 		boss["salvo"] = 0
+		boss["chain"] = 0
 	else:
 		if boss["rush"]:
 			vx = boss["dir"] * (520.0 + rage * 60.0) * boss_speed
@@ -816,7 +875,11 @@ func update_boss(dt: float) -> void:
 				boss["dir"] = int(to_player)
 			vx = boss["dir"] * (60.0 + rage * 35.0) * boss_speed
 			if boss["cd"] <= 0.0:
-				boss_attack(str(boss_attacks.pick_random()), rage)
+				var pick := str(boss_attacks.pick_random())
+				if boss_special != "" and (boss["pending"] or (rage >= 1 and randf() < 0.35)):
+					pick = boss_special
+					boss["pending"] = false
+				boss_attack(pick, rage)
 				boss["cd"] = maxf(0.6, boss_cd - rage * 0.35)
 		else:
 			vx = boss["jvx"]
@@ -832,16 +895,26 @@ func update_boss(dt: float) -> void:
 	bp = res["p"]
 	bp.x = clampf(bp.x, arena_l, W * T - boss_size.x)
 	boss["p"] = bp
-	if boss["rush"] and (res["wall"] or bp.x <= arena_l + 1.0 or bp.x >= W * T - boss_size.x - 1.0):
-		boss["rush"] = false
-		boss["stun"] = boss_stun * 1.8
-		boss["cd"] = boss_cd
-		burst(bp + Vector2(boss_size.x * (0.0 if boss["dir"] < 0 else 1.0), boss_size.y * 0.5), Color(1, 0.8, 0.4), 22, 320.0)
 	var landed: bool = res["floor"] and not boss["on_floor"]
 	boss["on_floor"] = res["floor"]
 	boss["vy"] = 0.0 if res["floor"] else res["v"].y
 	if landed:
 		burst(bp + Vector2(boss_size.x * 0.5, boss_size.y), Color(1, 0.8, 1), 14, 220.0)
+	var at_wall: bool = (boss["dir"] < 0 and bp.x <= arena_l + 1.0) or (boss["dir"] > 0 and bp.x >= W * T - boss_size.x - 1.0)
+	if boss["rush"] and (res["wall"] or at_wall):
+		boss["rush"] = false
+		burst(bp + Vector2(boss_size.x * (0.0 if boss["dir"] < 0 else 1.0), boss_size.y * 0.5), Color(1, 0.8, 0.4), 22, 320.0)
+		if boss_special == "stampede":
+			var rxs := hazard_xs(3, 130.0)
+			for k in 3:
+				spawn_hazard("drop", rxs[k], 0.7 + k * 0.12, "rock")
+		if boss["chain"] > 0:
+			boss["chain"] -= 1
+			boss["dir"] = -boss["dir"]
+			boss["tele"] = 0.35        # turn around and charge again
+		else:
+			boss["stun"] = boss_stun * 1.8
+			boss["cd"] = boss_cd
 
 	# plasma bolts
 	for i in range(boss_shots.size() - 1, -1, -1):
@@ -886,6 +959,103 @@ func boss_attack(kind: String, rage: int) -> void:
 			boss["salvo_t"] = 0.0
 		"charge":
 			boss["tele"] = maxf(0.35, 0.7 - rage * 0.12)   # warning shake, then the rush
+		"stampede":
+			boss["chain"] = 1 + rage                        # extra charges, turning at each wall
+			boss["tele"] = maxf(0.35, 0.7 - rage * 0.12)
+			skill_popup("STAMPEDE!")
+		"durian_rain":
+			var dxs := hazard_xs(3 + rage, 120.0)
+			for k in dxs.size():
+				spawn_hazard("drop", dxs[k], 0.9 + k * 0.1, "durian")
+			skill_popup("DURIAN RAIN!")
+		"fire_pillars":
+			var pxs := hazard_xs(3 + rage, 140.0)
+			for k in pxs.size():
+				spawn_hazard("pillar", pxs[k], 0.8 + k * 0.15, "fire")
+			skill_popup("FURNACE PILLARS!")
+		"barrage":
+			var bxs := hazard_xs(3 + mini(rage, 1), 190.0)
+			for k in bxs.size():
+				spawn_hazard("blast", bxs[k], 0.8 + k * 0.3, "shell")
+			skill_popup("MORTAR BARRAGE!")
+
+
+func skill_popup(text: String) -> void:
+	var bp: Vector2 = boss["p"]
+	popups.append({"pos": bp + Vector2(-20, -60), "text": text, "life": 1.6, "col": Color(1, 0.55, 0.25)})
+
+
+## Hazard columns for a skill: one aimed at the player, the others alternating left/right of it.
+## `spacing` must leave a gap wider than the player between neighbouring hazards.
+func hazard_xs(count: int, spacing: float) -> Array:
+	var offs: Array = [0.0]
+	var step := 1
+	while offs.size() < count:
+		offs.append(-float(step) * spacing)
+		if offs.size() < count:
+			offs.append(float(step) * spacing)
+		step += 1
+	var lo := 0.0
+	var hi := 0.0
+	for o in offs:
+		lo = minf(lo, float(o))
+		hi = maxf(hi, float(o))
+	var px := p_pos.x + PLAYER_SIZE.x * 0.5
+	var shift := 0.0
+	if px + lo < arena_l + 50.0:
+		shift = arena_l + 50.0 - (px + lo)
+	elif px + hi > W * T - 50.0:
+		shift = W * T - 50.0 - (px + hi)
+	var xs: Array = []
+	for o in offs:
+		xs.append(px + float(o) + shift)
+	return xs
+
+
+func spawn_hazard(kind: String, x: float, tele: float, skin: String) -> void:
+	boss_hazards.append({"kind": kind, "skin": skin, "x": x,
+		"y": -40.0, "t": 0.0, "tele": tele, "fired": false})
+
+
+## Advances telegraphed hazards. Returns true if one hit the player.
+func update_hazards(dt: float) -> bool:
+	var gy := GROUND_Y * T
+	var pr := Rect2(p_pos, PLAYER_SIZE)
+	for i in range(boss_hazards.size() - 1, -1, -1):
+		var h: Dictionary = boss_hazards[i]
+		h["t"] += dt
+		if h["t"] < h["tele"]:
+			continue
+		var x: float = h["x"]
+		var hit := false
+		match h["kind"]:
+			"drop":
+				h["y"] += 950.0 * dt
+				if h["y"] >= gy - 14.0:
+					burst(Vector2(x, gy - 10.0), boss_spike, 10, 220.0)
+					boss_hazards.remove_at(i)
+					continue
+				hit = pr.intersects(Rect2(x - 14.0, h["y"] - 14.0, 28.0, 28.0))
+			"pillar":
+				if not h["fired"]:
+					h["fired"] = true
+					burst(Vector2(x, gy - 10.0), Color(1, 0.6, 0.2), 14, 260.0)
+				if h["t"] > h["tele"] + 0.9:
+					boss_hazards.remove_at(i)
+					continue
+				hit = pr.intersects(Rect2(x - 22.0, gy - 230.0, 44.0, 230.0))
+			"blast":
+				if not h["fired"]:
+					h["fired"] = true
+					burst(Vector2(x, gy - 30.0), Color(1, 0.6, 0.15), 26, 380.0)
+				if h["t"] > h["tele"] + 0.4:
+					boss_hazards.remove_at(i)
+					continue
+				hit = pr.intersects(Rect2(x - 55.0, gy - 100.0, 110.0, 100.0))
+		if hit:
+			kill_player()
+			return true
+	return false
 
 
 func boss_shoot(kind: String, rage: int) -> void:
@@ -910,6 +1080,7 @@ func hit_boss() -> void:
 	boss["rush"] = false
 	boss["tele"] = 0.0
 	boss["salvo"] = 0
+	boss["chain"] = 0
 	boss["vy"] = -300.0
 	boss["on_floor"] = false
 	boss["jvx"] = 0.0
@@ -919,6 +1090,7 @@ func hit_boss() -> void:
 	if boss["hp"] <= 0:
 		boss["dying"] = 1.6
 		boss_shots.clear()
+		boss_hazards.clear()
 
 
 func squash_enemy(e: Dictionary) -> void:
@@ -1095,6 +1267,7 @@ func _draw() -> void:
 	if boss["active"] and not boss["done"]:
 		draw_rect(Rect2(arena_l - 4.0, 0, 6, GROUND_Y * T), Color(1, 0.75, 0.3, 0.35 + 0.15 * sin(t * 6.0)))
 	draw_boss()
+	draw_boss_hazards()
 	for e in enemies:
 		draw_enemy(e)
 	if state != "title" and state != "menu":
@@ -1779,6 +1952,49 @@ func draw_boss() -> void:
 	draw_boss_shots()
 
 
+func draw_boss_hazards() -> void:
+	var gy := float(GROUND_Y * T)
+	for h in boss_hazards:
+		var x: float = h["x"]
+		var tele: float = h["tele"]
+		var tt: float = h["t"]
+		var warn := 0.35 + 0.35 * sin(t * 18.0)
+		if tt < tele:
+			var f := tt / tele
+			match h["kind"]:
+				"drop":
+					draw_colored_polygon(ellipse_pts(Vector2(x, gy - 4.0), 26.0, 7.0), Color(1, 0.2, 0.2, warn))
+					draw_line(Vector2(x, 60.0), Vector2(x, gy), Color(1, 0.3, 0.3, 0.12), 2.0)
+				"pillar":
+					draw_rect(Rect2(x - 22.0, gy - 8.0, 44.0, 8.0), Color(1, 0.5, 0.1, warn + 0.2))
+					draw_colored_polygon(ellipse_pts(Vector2(x, gy - 4.0), 22.0 + f * 6.0, 6.0), Color(1, 0.3, 0.1, 0.4))
+				"blast":
+					draw_polyline(ellipse_pts(Vector2(x, gy - 6.0), 55.0 * f + 8.0, 12.0 * f + 3.0), Color(1, 0.3, 0.2, 0.85), 3.0)
+					draw_circle(Vector2(x, lerpf(-40.0, gy - 14.0, f * f)), 11.0, Color("2a2630"))
+			continue
+		match h["kind"]:
+			"drop":
+				var c := Vector2(x, h["y"])
+				if h["skin"] == "durian":
+					for i in 8:
+						var a := float(i) * TAU / 8.0
+						draw_colored_polygon(PackedVector2Array([c + Vector2(cos(a - 0.3), sin(a - 0.3)) * 10.0, c + Vector2(cos(a), sin(a)) * 19.0, c + Vector2(cos(a + 0.3), sin(a + 0.3)) * 10.0]), Color("5f7d27"))
+					draw_circle(c, 13.0, Color("b5c24a"))
+					draw_circle(c + Vector2(-4, -4), 4.0, Color("e8eca0"))
+				else:
+					draw_colored_polygon(PackedVector2Array([c + Vector2(-14, 8), c + Vector2(-10, -10), c + Vector2(6, -14), c + Vector2(15, 2), c + Vector2(8, 13)]), Color("8a7f72"))
+					draw_polyline(PackedVector2Array([c + Vector2(-14, 8), c + Vector2(-10, -10), c + Vector2(6, -14), c + Vector2(15, 2), c + Vector2(8, 13), c + Vector2(-14, 8)]), Color("4a4238"), 2.0)
+			"pillar":
+				var fl := 0.8 + 0.2 * sin(t * 30.0 + x)
+				draw_rect(Rect2(x - 22.0, gy - 230.0, 44.0, 230.0), Color(1, 0.4, 0.1, 0.85 * fl))
+				draw_rect(Rect2(x - 12.0, gy - 230.0, 24.0, 230.0), Color(1, 0.85, 0.3, 0.9 * fl))
+				draw_rect(Rect2(x - 4.0, gy - 230.0, 8.0, 230.0), Color(1, 1, 0.8, 0.9))
+			"blast":
+				var k := (tt - tele) / 0.4
+				draw_colored_polygon(ellipse_pts(Vector2(x, gy - 40.0), 55.0 * (0.7 + 0.3 * k), 55.0), Color(1, 0.5, 0.1, 0.75 * (1.0 - k * 0.5)))
+				draw_colored_polygon(ellipse_pts(Vector2(x, gy - 40.0), 34.0, 34.0), Color(1, 0.9, 0.4, 0.9 * (1.0 - k)))
+
+
 func draw_boss_shots() -> void:
 	for b in boss_shots:
 		var bp: Vector2 = b["p"]
@@ -2328,7 +2544,7 @@ func draw_hud() -> void:
 		for i in range(first, mini(first + PER_PAGE, levels.size())):
 			var r := card_rect(i)
 			var lv: Dictionary = levels[i]
-			var open: bool = lv["open"]
+			var open: bool = level_playable(i)
 			var sel := i == menu_sel
 			var pop := 1.0 + (0.04 * (0.5 + 0.5 * sin(t * 6.0)) if sel else 0.0)
 			var rr := Rect2(r.get_center() - r.size * pop * 0.5, r.size * pop)
@@ -2357,7 +2573,8 @@ func draw_hud() -> void:
 		txt("Markah %06d  -  ENTER: cuba lagi     M: menu" % score, Vector2(0, 230), 30, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, SCREEN_W)
 	elif state == "win":
 		txt("Markah %06d   -   Makanan %d" % [score, coin_count], Vector2(0, 640), 30, CREAM, HORIZONTAL_ALIGNMENT_CENTER, SCREEN_W)
-		txt("ENTER: main lagi     M: menu", Vector2(0, 685), 22, Color(1, 1, 1, 0.85), HORIZONTAL_ALIGNMENT_CENTER, SCREEN_W)
+		var again := "ENTER: level seterusnya" if has_next_level() else "ENTER: main lagi"
+		txt(again + "     M: menu", Vector2(0, 685), 22, Color(1, 1, 1, 0.85), HORIZONTAL_ALIGNMENT_CENTER, SCREEN_W)
 
 
 # ------------------------------------------------------------- cutscene ---

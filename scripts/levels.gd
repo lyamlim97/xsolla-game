@@ -14,7 +14,8 @@ extends RefCounted
 ##   checkpoints  [x, ...]              first one also unlocks the dash
 ##   flag_x       goal portal column
 ##   boss         {"arena_l", "trigger", "hp", "spawn_px", "name", "style", "body", "spike",
-##                 optional: "size" [w,h], "speed", "cd", "stun", "attacks" [leap|bolt|lob|triple|charge|walk ...]}
+##                 optional: "size" [w,h], "speed", "cd", "stun", "attacks" [leap|bolt|lob|triple|charge|walk ...],
+##                 "special" durian_rain | fire_pillars | stampede | barrage (signature skill)}
 ##   level keys   "enemy_speed" (multiplier, default 1.0) and "time" (seconds, default 300)
 ##
 ## theme keys (read by the draw_* functions in main.gd):
@@ -79,7 +80,7 @@ static func kuala_lumpur() -> Dictionary:
 			"boss": {
 				"arena_l": 144, "trigger": 146, "hp": 3, "spawn_px": 7400.0,
 				"name": "RAJA DURIAN", "style": "durian", "body": "b5c24a", "spike": "5f7d27",
-				"size": [96, 96], "speed": 1.0, "cd": 1.9, "stun": 1.3, "attacks": ["leap", "bolt"],
+				"size": [96, 96], "speed": 1.0, "cd": 1.9, "stun": 1.3, "attacks": ["leap", "bolt"], "special": "durian_rain",
 			},
 		},
 	}
@@ -164,12 +165,12 @@ static func selangor() -> Dictionary:
 				"roller": [26, 40, 54, 68, 82, 108, 128],
 				"flyer": [38, 56, 76, 92, 114, 122],
 			},
-			"checkpoints": [75, 130],
+			"checkpoints": [66, 130],
 			"flag_x": 150,
 			"boss": {
 				"arena_l": 144, "trigger": 146, "hp": 3, "spawn_px": 7400.0,
 				"name": "SMOKESTACK GOLEM", "style": "golem", "body": "8a8f9c", "spike": "ff8a2b",
-				"size": [100, 104], "speed": 0.8, "cd": 1.8, "stun": 1.2, "attacks": ["lob", "bolt", "bolt"],
+				"size": [100, 104], "speed": 0.8, "cd": 1.8, "stun": 1.2, "attacks": ["lob", "bolt", "bolt"], "special": "fire_pillars",
 			},
 		},
 	}
@@ -209,12 +210,12 @@ static func negeri_sembilan() -> Dictionary:
 				"roller": [24, 38, 48, 60, 66, 90, 104, 116, 128, 130],
 				"flyer": [28, 46, 70, 88, 106, 122],
 			},
-			"checkpoints": [75, 130],
+			"checkpoints": [66, 130],
 			"flag_x": 150,
 			"boss": {
 				"arena_l": 144, "trigger": 146, "hp": 3, "spawn_px": 7400.0,
 				"name": "BUFFALO HORN", "style": "buffalo", "body": "7a5a48", "spike": "e8dcc0",
-				"size": [112, 92], "speed": 1.0, "cd": 2.0, "stun": 1.4, "attacks": ["charge", "walk"],
+				"size": [112, 92], "speed": 1.0, "cd": 2.0, "stun": 1.4, "attacks": ["charge", "walk"], "special": "stampede",
 			},
 		},
 	}
@@ -259,7 +260,7 @@ static func malacca() -> Dictionary:
 			"boss": {
 				"arena_l": 144, "trigger": 146, "hp": 4, "spawn_px": 7400.0,
 				"name": "PORTUGUESE CANNON", "style": "cannon", "body": "5a5560", "spike": "c8a050",
-				"size": [112, 92], "speed": 0.7, "cd": 1.7, "stun": 1.2, "attacks": ["triple", "lob", "leap"],
+				"size": [112, 92], "speed": 0.7, "cd": 1.7, "stun": 1.2, "attacks": ["triple", "lob", "leap"], "special": "barrage",
 			},
 		},
 	}

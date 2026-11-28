@@ -1184,10 +1184,23 @@ func draw_landmarks() -> void:
 	var k0 := floori(cam_x * f / period)
 	for k in range(k0 - 1, k0 + 2):
 		var ox := k * period - cam_x * f
-		if theme["landmarks"] == "putrajaya":
+		var lm: String = theme["landmarks"]
+		if lm == "putrajaya":
 			draw_putra_mosque(ox + 700.0, 660.0)
 			draw_seri_wawasan(ox + 1500.0, 660.0)
 			draw_perdana_putra(ox + 2050.0, 660.0)
+		elif lm == "selangor":
+			draw_blue_mosque(ox + 800.0, 660.0)
+			draw_factory(ox + 1500.0, 660.0)
+			draw_factory(ox + 2000.0, 660.0)
+		elif lm == "ns":
+			draw_minang_roof(ox + 760.0, 660.0)
+			draw_hill(ox + 1450.0, 660.0, 380.0, 230.0)
+			draw_minang_roof(ox + 2050.0, 660.0)
+		elif lm == "malacca":
+			draw_famosa(ox + 760.0, 660.0)
+			draw_stadthuys(ox + 1300.0, 660.0)
+			draw_taming_sari(ox + 2000.0, 660.0)
 		else:
 			draw_petronas(ox + 700.0, 660.0)
 			draw_kl_tower(ox + 1500.0, 660.0)
@@ -1243,6 +1256,95 @@ func draw_perdana_putra(x: float, gy: float) -> void:
 		draw_rect(Rect2(x - 78 + i * 28, gy - 58, 12, 38), Color("b8ae92"))
 	draw_colored_polygon(dome_pts(Vector2(x, gy - 80), 44.0, 58.0), Color("5fae7e"))
 	draw_line(Vector2(x, gy - 138), Vector2(x, gy - 160), Color("f4f7fb"), 3.0)
+
+
+## Selangor: the Sultan Salahuddin Abdul Aziz Shah (Blue) Mosque, big blue dome and four minarets.
+func draw_blue_mosque(x: float, gy: float) -> void:
+	var wall := Color("e8eef6")
+	var blue := Color("3f6fc8")
+	draw_rect(Rect2(x - 120, gy - 100, 240, 100), wall)
+	draw_rect(Rect2(x - 120, gy - 100, 240, 6), blue)
+	for i in 7:
+		draw_rect(Rect2(x - 104 + i * 30, gy - 76, 14, 48), Color("c4d0e4"))
+	draw_colored_polygon(dome_pts(Vector2(x, gy - 100), 84.0, 100.0), blue)
+	for k in range(-2, 3):
+		draw_line(Vector2(x + k * 32.0, gy - 100), Vector2(x + k * 9.0, gy - 196), Color("2a4f9a"), 2.0)
+	draw_line(Vector2(x, gy - 200), Vector2(x, gy - 236), Color("f4f7fb"), 3.0)
+	for mx in [-170.0, -140.0, 140.0, 170.0]:
+		var h := 300.0 if absf(mx) > 150.0 else 250.0
+		draw_rect(Rect2(x + mx - 7, gy - h, 14, h), wall)
+		draw_rect(Rect2(x + mx - 10, gy - h + 40, 20, 6), blue)
+		draw_colored_polygon(PackedVector2Array([Vector2(x + mx - 9, gy - h), Vector2(x + mx + 9, gy - h), Vector2(x + mx, gy - h - 30)]), blue)
+
+
+## Selangor: a factory with stacks and drifting smoke.
+func draw_factory(x: float, gy: float) -> void:
+	draw_rect(Rect2(x - 110, gy - 90, 220, 90), Color("8f939e"))
+	draw_rect(Rect2(x - 110, gy - 90, 220, 6), Color("6c707c"))
+	for i in 5:
+		draw_rect(Rect2(x - 96 + i * 42, gy - 62, 22, 26), Color("c8d4e0"))
+	for sx in [-70.0, 20.0, 70.0]:
+		draw_rect(Rect2(x + sx - 12, gy - 220, 24, 130), Color("a8abb4"))
+		draw_rect(Rect2(x + sx - 12, gy - 220, 24, 10), RED)
+		for k in 4:
+			var ph := fposmod(t * 0.4 + k * 0.25 + sx * 0.01, 1.0)
+			draw_circle(Vector2(x + sx + ph * 40.0, gy - 230.0 - ph * 90.0), 12.0 + ph * 16.0, Color(0.75, 0.75, 0.78, 0.5 * (1.0 - ph)))
+
+
+func draw_hill(x: float, gy: float, w: float, h: float) -> void:
+	var pts := PackedVector2Array()
+	for i in 21:
+		var u := float(i) / 20.0
+		pts.append(Vector2(x - w * 0.5 + u * w, gy - sin(u * PI) * h))
+	pts.append(Vector2(x + w * 0.5, gy))
+	pts.append(Vector2(x - w * 0.5, gy))
+	draw_colored_polygon(pts, Color("6f9a72"))
+	draw_polyline(pts.slice(0, 21), Color("86b088"), 3.0)
+
+
+## Negeri Sembilan: a Minangkabau rumah gadang, the roof curves up into two horns.
+func draw_minang_roof(x: float, gy: float) -> void:
+	draw_rect(Rect2(x - 90, gy - 70, 180, 70), Color("a8683a"))
+	for i in 6:
+		draw_rect(Rect2(x - 80 + i * 30, gy - 60, 16, 56), Color("6e4026"))
+	var roof := PackedVector2Array([
+		Vector2(x - 130, gy - 190), Vector2(x - 100, gy - 130), Vector2(x - 70, gy - 90), Vector2(x - 90, gy - 70),
+		Vector2(x + 90, gy - 70), Vector2(x + 70, gy - 90), Vector2(x + 100, gy - 130), Vector2(x + 130, gy - 190),
+		Vector2(x + 60, gy - 120), Vector2(x, gy - 112), Vector2(x - 60, gy - 120),
+	])
+	draw_colored_polygon(roof, Color("8a2f22"))
+	draw_polyline(roof, Color("e8c060"), 3.0)
+
+
+## Malacca: A Famosa, the old Portuguese gate.
+func draw_famosa(x: float, gy: float) -> void:
+	draw_rect(Rect2(x - 70, gy - 130, 140, 130), Color("c89070"))
+	draw_rect(Rect2(x - 70, gy - 130, 140, 8), Color("a06a4a"))
+	for i in 5:
+		draw_rect(Rect2(x - 70 + i * 32, gy - 146, 22, 16), Color("c89070"))
+	draw_colored_polygon(PackedVector2Array([Vector2(x - 28, gy), Vector2(x - 28, gy - 64)]) + dome_pts(Vector2(x, gy - 64), 28.0, 28.0), Color("3a2a22"))
+	draw_rect(Rect2(x - 28, gy - 64, 56, 64), Color("3a2a22"))
+
+
+## Malacca: the red Stadthuys.
+func draw_stadthuys(x: float, gy: float) -> void:
+	draw_rect(Rect2(x - 150, gy - 110, 300, 110), Color("c8503a"))
+	draw_rect(Rect2(x - 150, gy - 118, 300, 10), Color("8a2f22"))
+	for i in 7:
+		draw_rect(Rect2(x - 130 + i * 40, gy - 90, 18, 40), Color("f0e0c0"))
+		draw_rect(Rect2(x - 130 + i * 40, gy - 90, 18, 40), Color("6a2a18"), false, 2.0)
+	draw_rect(Rect2(x - 22, gy - 56, 44, 56), Color("6a2a18"))
+	draw_colored_polygon(PackedVector2Array([Vector2(x - 30, gy - 118), Vector2(x + 30, gy - 118), Vector2(x, gy - 160)]), Color("f0e0c0"))
+
+
+## Malacca: Menara Taming Sari, the revolving tower with its ring-shaped cabin.
+func draw_taming_sari(x: float, gy: float) -> void:
+	draw_rect(Rect2(x - 8, gy - 360, 16, 360), Color("d8d4c8"))
+	draw_rect(Rect2(x - 22, gy - 24, 44, 24), Color("b8b2a2"))
+	var cab := gy - 210.0 - 70.0 * (0.5 + 0.5 * sin(t * 0.5))
+	draw_rect(Rect2(x - 40, cab, 80, 34), Color("5f8fa8"))
+	draw_rect(Rect2(x - 40, cab, 80, 34), Color("2a4a5a"), false, 3.0)
+	draw_circle(Vector2(x, gy - 366), 8.0, RED)
 
 
 func draw_petronas(x: float, gy: float) -> void:
@@ -1367,8 +1469,31 @@ func draw_near_buildings() -> void:
 	# ground band behind the playfield (water on lake levels, so pits look like the lake)
 	if theme["backdrop"] == "lake":
 		draw_lake()
+	elif theme["backdrop"] == "river":
+		draw_river()
 	else:
 		draw_rect(Rect2(0, 626, SCREEN_W, 94), tc("band"))
+
+
+func draw_river() -> void:
+	var w := tc("water")
+	draw_rect(Rect2(0, 626, SCREEN_W, 94), w)
+	draw_rect(Rect2(0, 626, SCREEN_W, 6), w.lightened(0.3))
+	draw_rect(Rect2(0, 672, SCREEN_W, 48), w.darkened(0.2))
+	for i in 22:
+		var wx := fposmod(hash01(i + 500) * (SCREEN_W + 200.0) - cam_x * 0.5 + sin(t + i) * 5.0, SCREEN_W + 200.0) - 100.0
+		draw_rect(Rect2(wx, 640.0 + hash01(i + 550) * 70.0, 20.0 + hash01(i) * 20.0, 3), Color(1, 1, 1, 0.2 + 0.2 * sin(t * 2.0 + i)))
+
+
+## Malacca: little river boats drifting in the monorail slot.
+func draw_boats() -> void:
+	var f := 0.8
+	for i in 4:
+		var bx := fposmod(i * 420.0 - cam_x * f * 0.5 + t * 14.0, SCREEN_W + 300.0) - 150.0
+		var by := 330.0 + (i % 2) * 22.0
+		draw_colored_polygon(PackedVector2Array([Vector2(bx, by), Vector2(bx + 120, by), Vector2(bx + 100, by + 18), Vector2(bx + 20, by + 18)]), Color("6a3a22"))
+		draw_rect(Rect2(bx + 56, by - 54, 4, 54), Color("4a2a18"))
+		draw_colored_polygon(PackedVector2Array([Vector2(bx + 60, by - 54), Vector2(bx + 104, by - 8), Vector2(bx + 60, by - 8)]), Color("f0e0c0") if i % 2 == 0 else RED)
 
 
 func draw_lake() -> void:
@@ -1383,8 +1508,14 @@ func draw_lake() -> void:
 
 
 func draw_monorail() -> void:
-	if theme["backdrop"] == "lake":
+	var bd: String = theme["backdrop"]
+	if bd == "lake":
 		draw_bridge_backdrop()
+		return
+	if bd == "none":
+		return
+	if bd == "river":
+		draw_boats()
 		return
 	var f := 0.8
 	var ty := 300.0
@@ -1597,8 +1728,16 @@ func draw_boss() -> void:
 	var body := Color("f6f6d0") if flash else boss_body
 	var spike := Color("e8e8b0") if flash else boss_spike
 	var c := o + Vector2(48, 54)
-	if boss_style == "warden":
-		draw_boss_warden(o, d, stunned, body, spike)
+	if boss_style != "durian":
+		match boss_style:
+			"warden":
+				draw_boss_warden(o, d, stunned, body, spike)
+			"golem":
+				draw_boss_golem(o, d, stunned, body, spike)
+			"buffalo":
+				draw_boss_buffalo(o, d, stunned, body, spike)
+			"cannon":
+				draw_boss_cannon(o, d, stunned, body, spike)
 		draw_boss_shots()
 		return
 	# feet
@@ -1643,6 +1782,18 @@ func draw_boss() -> void:
 func draw_boss_shots() -> void:
 	for b in boss_shots:
 		var bp: Vector2 = b["p"]
+		if boss_style == "golem":
+			draw_circle(bp, 15.0, Color(1.0, 0.5, 0.1, 0.35))
+			draw_circle(bp, 10.0, boss_spike)
+			draw_circle(bp, 5.0, Color("fff2b0"))
+			continue
+		if boss_style == "cannon":
+			draw_circle(bp, 11.0, Color("2a2630"))
+			draw_circle(bp + Vector2(-3, -3), 4.0, Color("6a6470"))
+			continue
+		if boss_style == "buffalo":
+			draw_circle(bp, 10.0, Color("e8dcc0"))
+			continue
 		if boss_style == "warden":
 			# glowing cable-pulse orb
 			draw_circle(bp, 15.0, Color(boss_body.r, boss_body.g, boss_body.b, 0.35))
@@ -1654,6 +1805,106 @@ func draw_boss_shots() -> void:
 			draw_colored_polygon(PackedVector2Array([bp + Vector2(cos(a2 - 0.3), sin(a2 - 0.3)) * 8.0, bp + Vector2(cos(a2), sin(a2)) * 15.0, bp + Vector2(cos(a2 + 0.3), sin(a2 + 0.3)) * 8.0]), Color("5f7d27"))
 		draw_circle(bp, 10.0, Color("8a5a2b"))
 		draw_circle(bp + Vector2(-3, -3), 4.0, Color("c79a5a"))
+
+## Smokestack Golem (Selangor): a riveted iron brute with a smoking stack on its back.
+func draw_boss_golem(o: Vector2, d: int, stunned: bool, body: Color, glow: Color) -> void:
+	var w := boss_size.x
+	draw_rect(Rect2(o + Vector2(w * 0.12, boss_size.y - 18), Vector2(w * 0.28, 18)), WOOD_D)
+	draw_rect(Rect2(o + Vector2(w * 0.6, boss_size.y - 18), Vector2(w * 0.28, 18)), WOOD_D)
+	# smokestack
+	var sx := o.x + w * (0.22 if d > 0 else 0.78)
+	draw_rect(Rect2(sx - 9, o.y - 24, 18, 44), Color("6a6e7a"))
+	draw_rect(Rect2(sx - 9, o.y - 24, 18, 7), RED)
+	for k in 3:
+		var ph := fposmod(t * 0.7 + k * 0.33, 1.0)
+		draw_circle(Vector2(sx + ph * 14.0, o.y - 30.0 - ph * 50.0), 9.0 + ph * 12.0, Color(0.7, 0.7, 0.74, 0.55 * (1.0 - ph)))
+	# torso and head
+	draw_rect(Rect2(o + Vector2(w * 0.08, 30), Vector2(w * 0.84, boss_size.y - 46)), body)
+	draw_rect(Rect2(o + Vector2(w * 0.08, 30), Vector2(w * 0.84, 6)), body.lightened(0.25))
+	for i in 5:
+		draw_circle(o + Vector2(w * 0.16 + i * w * 0.17, 42), 3.0, body.darkened(0.35))
+	draw_rect(Rect2(o + Vector2(w * 0.24, 0), Vector2(w * 0.52, 36)), body.lightened(0.1))
+	# furnace belly
+	draw_rect(Rect2(o + Vector2(w * 0.32, 58), Vector2(w * 0.36, 26)), INK)
+	draw_rect(Rect2(o + Vector2(w * 0.36, 62), Vector2(w * 0.28, 18)), glow if not stunned else glow.darkened(0.5))
+	# eyes
+	var ec := glow if boss["active"] and not stunned else Color("8a8a94")
+	draw_rect(Rect2(o + Vector2(w * 0.32 + d * 3.0, 12), Vector2(12, 9)), ec)
+	draw_rect(Rect2(o + Vector2(w * 0.58 + d * 3.0, 12), Vector2(12, 9)), ec)
+	if stunned:
+		for i in 3:
+			draw_colored_polygon(star_pts(o + Vector2(w * 0.5 + cos(t * 5.0 + i * 2.1) * 30.0, -30.0 + sin(t * 5.0 + i * 2.1) * 4.0), 6.0), GOLD)
+
+
+## Buffalo Horn (Negeri Sembilan): a water buffalo with swept-back horns; it charges.
+func draw_boss_buffalo(o: Vector2, d: int, stunned: bool, body: Color, horn: Color) -> void:
+	var w := boss_size.x
+	var h := boss_size.y
+	var f := float(d)                       # which way it faces
+	var cx := o.x + w * 0.5
+	# legs
+	for lx in [0.14, 0.3, 0.62, 0.78]:
+		draw_rect(Rect2(o.x + w * lx - 7, o.y + h - 26, 14, 26), body.darkened(0.3))
+	# body
+	draw_colored_polygon(ellipse_pts(Vector2(cx - f * 8.0, o.y + h * 0.52), w * 0.44, h * 0.34), body)
+	# head, out in front
+	var hc := Vector2(cx + f * w * 0.34, o.y + h * 0.42)
+	draw_colored_polygon(ellipse_pts(hc, 26.0, 24.0), body.lightened(0.08))
+	draw_colored_polygon(ellipse_pts(hc + Vector2(f * 14.0, 10.0), 14.0, 11.0), body.lightened(0.3))
+	# horns sweeping up and back
+	for sgn in [-1.0, 1.0]:
+		var side: float = sgn
+		var root := hc + Vector2(-f * 6.0, -14.0 + side * 4.0)
+		draw_polyline(PackedVector2Array([root, root + Vector2(-f * 14.0, -16.0 + side * 2.0), root + Vector2(-f * 4.0, -34.0 + side * 2.0)]), horn, 6.0)
+	# eye
+	if boss["active"] and not stunned:
+		draw_circle(hc + Vector2(f * 6.0, -6.0), 5.0, Color("ff3f5a"))
+	else:
+		draw_line(hc + Vector2(f * 2.0, -6.0), hc + Vector2(f * 10.0, -6.0), INK, 3.0)
+	if boss["rush"]:
+		for k in 3:
+			draw_line(Vector2(o.x + w * 0.5 - f * (w * 0.5 + 12.0 + k * 14.0), o.y + 24.0 + k * 26.0), Vector2(o.x + w * 0.5 - f * (w * 0.5 + 40.0 + k * 14.0), o.y + 24.0 + k * 26.0), Color(1, 1, 1, 0.6), 3.0)
+	if stunned:
+		for i in 3:
+			draw_colored_polygon(star_pts(Vector2(cx + cos(t * 5.0 + i * 2.1) * 30.0, o.y - 6.0 + sin(t * 5.0 + i * 2.1) * 4.0), 6.0), GOLD)
+
+
+## Portuguese Cannon (Malacca): a wheeled bronze cannon with a gunner's cap.
+func draw_boss_cannon(o: Vector2, d: int, stunned: bool, body: Color, brass: Color) -> void:
+	var w := boss_size.x
+	var h := boss_size.y
+	var f := float(d)
+	var cx := o.x + w * 0.5
+	# wheels
+	for wx in [0.28, 0.72]:
+		var wc := Vector2(o.x + w * wx, o.y + h - 20.0)
+		draw_circle(wc, 20.0, WOOD_D)
+		draw_circle(wc, 14.0, WOOD)
+		draw_circle(wc, 4.0, brass)
+		for k in 4:
+			var a := t * 0.0 + float(k) * PI / 4.0
+			draw_line(wc + Vector2(cos(a), sin(a)) * 14.0, wc - Vector2(cos(a), sin(a)) * 14.0, WOOD_D, 2.0)
+	# carriage and barrel pointing the way it faces
+	draw_rect(Rect2(o + Vector2(w * 0.18, h * 0.42), Vector2(w * 0.64, 22)), WOOD)
+	var muzzle := Vector2(cx + f * w * 0.62, o.y + h * 0.36)
+	draw_line(Vector2(cx - f * w * 0.1, o.y + h * 0.46), muzzle, body, 26.0)
+	draw_line(Vector2(cx - f * w * 0.1, o.y + h * 0.46), muzzle, body.lightened(0.2), 8.0)
+	draw_circle(muzzle, 15.0, brass)
+	draw_circle(muzzle, 9.0, INK)
+	# gunner: round head with a red cap
+	var hc := Vector2(cx - f * w * 0.22, o.y + h * 0.18)
+	draw_circle(hc, 20.0, SKIN)
+	draw_rect(Rect2(hc + Vector2(-20, -22), Vector2(40, 16)), RED)
+	draw_rect(Rect2(hc + Vector2(-22, -10), Vector2(44, 5)), GOLD)
+	if boss["active"] and not stunned:
+		draw_circle(hc + Vector2(f * 7.0, 0), 4.0, INK)
+		draw_line(hc + Vector2(f * 14.0 - 8.0, -9.0), hc + Vector2(f * 14.0 + 2.0, -5.0), INK, 3.0)
+	else:
+		draw_line(hc + Vector2(-8, 0), hc + Vector2(8, 0), INK, 3.0)
+	if stunned:
+		for i in 3:
+			draw_colored_polygon(star_pts(Vector2(cx + cos(t * 5.0 + i * 2.1) * 30.0, o.y - 16.0 + sin(t * 5.0 + i * 2.1) * 4.0), 6.0), GOLD)
+
 
 ## Bridge Warden (Putrajaya): a domed guardian with taut cables fanning from its head.
 func draw_boss_warden(o: Vector2, d: int, stunned: bool, body: Color, accent: Color) -> void:

@@ -26,7 +26,7 @@ extends RefCounted
 static func all() -> Array:
 	var list: Array = [
 		kuala_lumpur(),
-		locked("Selangor"), locked("Negeri Sembilan"), locked("Malacca"),
+		selangor(), negeri_sembilan(), malacca(),
 		locked("Perlis"), locked("Kedah"), locked("Penang"), locked("Perak"),
 		locked("Kelantan"), locked("Terengganu"), locked("Pahang"), locked("Johor"),
 		putrajaya(), locked("Sabah"), locked("Sarawak"), locked("Labuan"),
@@ -125,6 +125,141 @@ static func putrajaya() -> Dictionary:
 			"boss": {
 				"arena_l": 144, "trigger": 146, "hp": 5, "spawn_px": 7400.0,
 				"name": "BRIDGE WARDEN", "style": "warden", "body": "e58aa8", "spike": "b8527a",
+			},
+		},
+	}
+
+
+static func selangor() -> Dictionary:
+	return {
+		"name": "Selangor",
+		"desc": "Blue Mosque & factories",
+		"open": true,
+		"enemy_speed": 1.03, "time": 295,
+		"theme": {
+			"sky": ["a9b8c4", "f0dcc0", "e8b890"], "sun_y": 300.0, "sun_col": "ffe0b0", "sun_core": "fff0d0",
+			"skyline": ["9aa3ad", "a6aeb7", "b2b9c1", "a0a8b2"],
+			"near": ["d8c4a8", "b8c8d0", "e0d090", "c0b8d0", "d4a8a0"],
+			"signs": ["BAK KUT TEH", "KLANG", "SHAH ALAM", "SATAY", "KUIH", "PORT KLANG"],
+			"roof": "5a6a8a", "roof_hi": "7a8aaa", "band": "5a5560",
+			"landmarks": "selangor", "backdrop": "monorail",
+			"grass": "6a9a50", "grass_hi": "92c070", "dirt": "8a5a3a", "dirt2": "6e4428", "dirt_line": "a8703f", "dirt_seam": "6e4428", "dirt_edge": "4e2e18", "blades": true,
+		},
+		"layout": {
+			"gaps": [20, 21, 36, 37, 38, 58, 59, 76, 77, 78, 79, 98, 99, 116, 117, 118],
+			"rows": [
+				[12, 9, "B?B"], [17, 6, "?"], [30, 9, "B?B"], [44, 6, "?B?"], [52, 9, "BBB"],
+				[60, 7, "?"], [70, 9, "B?B?B"], [84, 8, "?BB"], [94, 6, "B?B"], [104, 9, "B?B"], [118, 7, "?B?"],
+			],
+			"pipes": [[28, 2], [42, 3], [46, 2], [50, 4], [62, 2], [66, 3], [90, 3], [112, 2]],
+			"stairs": [[132, [1, 2, 3, 4, 5]], [140, [4, 3, 2, 1]]],
+			"coin_arcs": [[20, 2], [36, 3], [58, 2], [76, 4], [98, 2], [116, 3]],
+			"coin_lines": [[30, 33, 7.5], [52, 55, 7.5], [70, 75, 7.5], [104, 107, 7.5], [118, 121, 5.5]],
+			"power_blocks": [
+				[13, 9, "speed"], [17, 6, "shield"], [31, 9, "magnet"], [44, 6, "shield"],
+				[71, 9, "speed"], [95, 6, "magnet"], [118, 7, "shield"],
+			],
+			"enemies": {
+				"drone": [16, 32, 48, 64, 86, 104, 124],
+				"roller": [26, 40, 54, 68, 82, 108, 128],
+				"flyer": [38, 56, 76, 92, 114, 122],
+			},
+			"checkpoints": [75, 130],
+			"flag_x": 150,
+			"boss": {
+				"arena_l": 144, "trigger": 146, "hp": 3, "spawn_px": 7400.0,
+				"name": "SMOKESTACK GOLEM", "style": "golem", "body": "8a8f9c", "spike": "ff8a2b",
+				"size": [100, 104], "speed": 0.8, "cd": 1.8, "stun": 1.2, "attacks": ["lob", "bolt", "bolt"],
+			},
+		},
+	}
+
+
+static func negeri_sembilan() -> Dictionary:
+	return {
+		"name": "Negeri Sembilan",
+		"desc": "Misty hills & buffalo horns",
+		"open": true,
+		"enemy_speed": 1.06, "time": 290,
+		"theme": {
+			"sky": ["8fc4c0", "ffe6c0", "ffc0a0"], "sun_y": 330.0, "sun_col": "ffe0b8", "sun_core": "fff2d8",
+			"skyline": ["7fa88a", "8fb496", "9fc0a2", "88b090"],
+			"near": ["d8b090", "b0d0a0", "e8c880", "a8c8d8", "e0a890"],
+			"signs": ["RENDANG", "SEREMBAN", "SIOPAU", "LEMAK CILI API", "PORT DICKSON", "MINANGKABAU"],
+			"roof": "8a3a2a", "roof_hi": "b05a40", "band": "4f5a3f",
+			"landmarks": "ns", "backdrop": "none",
+			"grass": "5a9a4a", "grass_hi": "86c468", "dirt": "8a5a38", "dirt2": "6e4426", "dirt_line": "a8703f", "dirt_seam": "6e4426", "dirt_edge": "4e2e18", "blades": true,
+		},
+		"layout": {
+			"gaps": [18, 19, 34, 35, 36, 54, 55, 72, 73, 74, 75, 92, 93, 94, 112, 113, 124],
+			"rows": [
+				[12, 9, "B?B"], [22, 6, "?"], [28, 9, "BBB"], [44, 8, "?B"], [58, 9, "B?B?B"],
+				[66, 6, "BB"], [78, 9, "?BB"], [96, 7, "B?B"], [114, 9, "B?B"], [126, 6, "?B?"],
+			],
+			"pipes": [[26, 2], [62, 3], [108, 2]],
+			"stairs": [[40, [1, 2, 3, 2, 1]], [82, [1, 2, 3, 4, 3, 2, 1]], [100, [2, 3, 2]], [132, [1, 2, 3, 4, 5]], [140, [4, 3, 2, 1]]],
+			"coin_arcs": [[18, 2], [34, 3], [54, 2], [72, 4], [92, 3], [112, 2], [124, 1]],
+			"coin_lines": [[28, 31, 7.5], [58, 63, 7.5], [96, 99, 5.5], [126, 129, 4.5]],
+			"power_blocks": [
+				[13, 9, "speed"], [22, 6, "shield"], [59, 9, "magnet"],
+				[78, 9, "shield"], [97, 7, "speed"], [126, 6, "shield"],
+			],
+			"enemies": {
+				"drone": [14, 30, 50, 68, 96, 120],
+				"roller": [24, 38, 48, 60, 66, 90, 104, 116, 128, 130],
+				"flyer": [28, 46, 70, 88, 106, 122],
+			},
+			"checkpoints": [75, 130],
+			"flag_x": 150,
+			"boss": {
+				"arena_l": 144, "trigger": 146, "hp": 3, "spawn_px": 7400.0,
+				"name": "BUFFALO HORN", "style": "buffalo", "body": "7a5a48", "spike": "e8dcc0",
+				"size": [112, 92], "speed": 1.0, "cd": 2.0, "stun": 1.4, "attacks": ["charge", "walk"],
+			},
+		},
+	}
+
+
+static func malacca() -> Dictionary:
+	return {
+		"name": "Malacca",
+		"desc": "Red old town & the river",
+		"open": true,
+		"enemy_speed": 1.09, "time": 285,
+		"theme": {
+			"sky": ["e8a070", "ffd09a", "f0907a"], "sun_y": 380.0, "sun_col": "ffc080", "sun_core": "ffe2b0",
+			"skyline": ["b87a6a", "c48a78", "aa6e60", "bc806e"],
+			"near": ["c8503a", "e8b878", "d89a5a", "a84a38", "e0c090"],
+			"signs": ["CHICKEN RICE BALL", "CENDOL", "A FAMOSA", "JONKER", "PERANAKAN", "TAMING SARI"],
+			"roof": "7a2a22", "roof_hi": "a04a38", "band": "5a2f28", "water": "6a8a8a",
+			"landmarks": "malacca", "backdrop": "river",
+			"grass": "c0703c", "grass_hi": "d98c52", "dirt": "a84e30", "dirt2": "8a3c24", "dirt_line": "c8683c", "dirt_seam": "6a2a18", "dirt_edge": "4a1a0e", "blades": false,
+		},
+		"layout": {
+			"gaps": [18, 19, 20, 36, 37, 52, 53, 54, 55, 70, 71, 88, 89, 90, 91, 106, 107, 120],
+			"rows": [
+				[12, 9, "B?B"], [24, 6, "?B?"], [30, 9, "BBB"], [42, 8, "B?B"], [53, 10, "BB"], [60, 6, "?"],
+				[64, 9, "B?B?B"], [76, 8, "?BB"], [89, 10, "BB"], [96, 6, "B?B"], [110, 9, "?B?"], [124, 7, "B?B"],
+			],
+			"pipes": [[28, 2], [46, 3], [58, 2], [82, 3], [100, 2], [114, 3]],
+			"stairs": [[132, [1, 2, 3, 4, 5]], [140, [4, 3, 2, 1]]],
+			"coin_arcs": [[18, 3], [36, 2], [52, 4], [70, 2], [88, 4], [106, 2], [120, 1]],
+			"coin_lines": [[30, 33, 7.5], [60, 64, 5.5], [96, 99, 5.5], [110, 113, 7.5]],
+			"power_blocks": [
+				[13, 9, "speed"], [24, 6, "shield"], [43, 8, "magnet"],
+				[65, 9, "shield"], [97, 6, "speed"], [125, 7, "shield"],
+			],
+			"enemies": {
+				"drone": [16, 32, 40, 62, 94, 118],
+				"roller": [22, 34, 44, 56, 68, 78, 98, 108, 126],
+				"flyer": [26, 48, 66, 74, 86, 104, 116, 122],
+			},
+			"checkpoints": [75, 130],
+			"flag_x": 150,
+			"boss": {
+				"arena_l": 144, "trigger": 146, "hp": 4, "spawn_px": 7400.0,
+				"name": "PORTUGUESE CANNON", "style": "cannon", "body": "5a5560", "spike": "c8a050",
+				"size": [112, 92], "speed": 0.7, "cd": 1.7, "stun": 1.2, "attacks": ["triple", "lob", "leap"],
 			},
 		},
 	}

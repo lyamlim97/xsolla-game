@@ -13,7 +13,9 @@ extends RefCounted
 ##   enemies      {"drone": [x...], "roller": [x...], "flyer": [x...]}
 ##   checkpoints  [x, ...]              first one also unlocks the dash
 ##   flag_x       goal portal column
-##   boss         {"arena_l", "trigger", "hp", "spawn_px", "name", "style", "body", "spike"}
+##   boss         {"arena_l", "trigger", "hp", "spawn_px", "name", "style", "body", "spike",
+##                 optional: "size" [w,h], "speed", "cd", "stun", "attacks" [leap|bolt|lob|triple|charge|walk ...]}
+##   level keys   "enemy_speed" (multiplier, default 1.0) and "time" (seconds, default 300)
 ##
 ## theme keys (read by the draw_* functions in main.gd):
 ##   sky [top, mid, bottom] hex, sun_y, sun_col, sun_core, skyline [hex...], near [hex...],
@@ -41,6 +43,7 @@ static func kuala_lumpur() -> Dictionary:
 		"name": "Kuala Lumpur",
 		"desc": "Neon streets of KL",
 		"open": true,
+		"enemy_speed": 1.0, "time": 300,
 		"theme": {
 			"sky": ["5fa8d8", "ffe2b0", "ffb98a"], "sun_y": 250.0, "sun_col": "fff2bf", "sun_core": "fff4c9",
 			"skyline": ["8fa9c4", "9db3cb", "a9bdd1", "98aec8"],
@@ -76,6 +79,7 @@ static func kuala_lumpur() -> Dictionary:
 			"boss": {
 				"arena_l": 144, "trigger": 146, "hp": 3, "spawn_px": 7400.0,
 				"name": "RAJA DURIAN", "style": "durian", "body": "b5c24a", "spike": "5f7d27",
+				"size": [96, 96], "speed": 1.0, "cd": 1.9, "stun": 1.3, "attacks": ["leap", "bolt"],
 			},
 		},
 	}

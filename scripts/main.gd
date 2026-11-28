@@ -13,7 +13,6 @@ const PLAYER_SIZE := Vector2(30, 42)
 const ENEMY_SIZE := Vector2(40, 36)
 
 # boss arena: flat ground after the stairs
-const BOSS_SIZE := Vector2(96, 96)
 
 var flag_x := 150            # goal portal column (set per level in build_level)
 var boss_hp := 3
@@ -26,6 +25,13 @@ var boss_name := "RAJA DURIAN"
 var boss_style := "durian"
 var boss_body := Color("b5c24a")
 var boss_spike := Color("5f7d27")
+var boss_size := Vector2(96, 96)
+var boss_speed := 1.0
+var boss_cd := 1.9           # seconds between attacks (shrinks as the boss is hurt)
+var boss_stun := 1.3
+var boss_attacks: Array = ["leap", "bolt"]
+var enemy_speed := 1.0
+var level_time := 300.0
 var grid := {}               # Vector2i -> String tile type
 var bumps := {}              # Vector2i -> remaining bump anim time
 var coins: Array = []        # Vector2 positions (each one is a piece of food)
@@ -162,6 +168,14 @@ func build_level() -> void:
 	boss_style = str(bd["style"])
 	boss_body = Color(str(bd["body"]))
 	boss_spike = Color(str(bd["spike"]))
+	var bs: Array = bd.get("size", [96, 96])
+	boss_size = Vector2(float(bs[0]), float(bs[1]))
+	boss_speed = float(bd.get("speed", 1.0))
+	boss_cd = float(bd.get("cd", 1.9))
+	boss_stun = float(bd.get("stun", 1.3))
+	boss_attacks = bd.get("attacks", ["leap", "bolt"])
+	enemy_speed = float(levels[cur_level].get("enemy_speed", 1.0))
+	level_time = float(levels[cur_level].get("time", 300.0))
 	theme = levels[cur_level]["theme"]
 	assign_foods()
 	reset_boss()
@@ -344,6 +358,7 @@ func new_game() -> void:
 	particles.clear()
 	popups.clear()
 	build_level()
+	time_left = level_time
 	reset_player()
 	state = "play"
 
@@ -476,7 +491,7 @@ func update_play(dt: float) -> void:
 	time_left -= dt
 	if time_left <= 0.0:
 		kill_player(true)
-		time_left = 300.0
+		time_left = level_time
 		return
 
 	var left := key_down([KEY_LEFT, KEY_A]) or touch_in(btn_left())
@@ -710,14 +725,14 @@ func update_enemies(dt: float) -> void:
 			continue
 		if e["type"] == "flyer":
 			# flying bot: hovers back and forth, ignores terrain
-			ep.x += e["dir"] * 90.0 * dt
+			ep.x += e["dir"] * 90.0 * enemy_speed * dt
 			if absf(ep.x - e["ox"]) > 160.0:
 				e["dir"] = -e["dir"]
 			ep.y = e["oy"] + sin(t * 2.5 + e["ox"] * 0.01) * 30.0
 			e["p"] = ep
 		else:
 			# walking drone (slow) / rolling wheel robot (fast)
-			var spd := 150.0 if e["type"] == "roller" else 70.0
+			var spd := (150.0 if e["type"] == "roller" else 70.0) * enemy_speed
 			var vy: float = e["vy"] + GRAVITY * dt
 			var res := move_box(ep, ENEMY_SIZE, Vector2(e["dir"] * spd, vy), dt)
 			e["p"] = res["p"]
@@ -745,10 +760,11 @@ func update_enemies(dt: float) -> void:
 
 func reset_boss() -> void:
 	boss = {
-		"p": Vector2(boss_spawn_x, GROUND_Y * T - BOSS_SIZE.y),
+		"p": Vector2(boss_spawn_x, GROUND_Y * T - boss_size.y),
 		"vy": 0.0, "jvx": 0.0, "on_floor": true,
 		"hp": boss_hp, "active": false, "stun": 0.0,
 		"dir": -1, "cd": 1.5, "dying": 0.0, "done": false,
+		"tele": 0.0, "rush": false, "salvo": 0, "salvo_t": 0.0,
 	}
 	boss_shots.clear()
 
@@ -768,53 +784,74 @@ func update_boss(dt: float) -> void:
 	var bp: Vector2 = boss["p"]
 	if boss["dying"] > 0.0:
 		boss["dying"] -= dt
-		burst(bp + Vector2(randf() * BOSS_SIZE.x, randf() * BOSS_SIZE.y), Color(1, 0.6, 0.2), 3, 260.0)
+		burst(bp + Vector2(randf() * boss_size.x, randf() * boss_size.y), Color(1, 0.6, 0.2), 3, 260.0)
 		if boss["dying"] <= 0.0:
 			boss["done"] = true
 			score += 5000
-			burst(bp + BOSS_SIZE * 0.5, Color(1, 0.9, 0.3), 60, 420.0)
+			burst(bp + boss_size * 0.5, Color(1, 0.9, 0.3), 60, 420.0)
 			popups.append({"pos": bp + Vector2(0, -20), "text": "BOSS DEFEATED! +5000", "life": 2.5, "col": Color(1, 1, 0.3)})
 		return
 
-	var rage: int = boss_hp - int(boss["hp"])   # 0..2, boss gets nastier as it is hurt
+	# 3 phases by share of HP lost, so any boss HP works (rage 0..2)
+	var rage: int = clampi(int(float(boss_hp - int(boss["hp"])) / float(boss_hp) * 3.0), 0, 2)
 	boss["stun"] = maxf(0.0, boss["stun"] - dt)
 	boss["cd"] -= dt
 	var stunned: bool = boss["stun"] > 0.0
-	var to_player := signf((p_pos.x + PLAYER_SIZE.x * 0.5) - (bp.x + BOSS_SIZE.x * 0.5))
+	var to_player := signf((p_pos.x + PLAYER_SIZE.x * 0.5) - (bp.x + boss_size.x * 0.5))
 
 	var vx := 0.0
-	if not stunned:
-		if boss["on_floor"]:
+	if stunned:
+		boss["rush"] = false
+		boss["tele"] = 0.0
+		boss["salvo"] = 0
+	else:
+		if boss["rush"]:
+			vx = boss["dir"] * (520.0 + rage * 60.0) * boss_speed
+		elif boss["tele"] > 0.0:
+			boss["tele"] -= dt
+			if boss["tele"] <= 0.0:
+				boss["rush"] = true
+		elif boss["on_floor"]:
 			if to_player != 0.0:
 				boss["dir"] = int(to_player)
-			vx = boss["dir"] * (60.0 + rage * 35.0)
+			vx = boss["dir"] * (60.0 + rage * 35.0) * boss_speed
 			if boss["cd"] <= 0.0:
-				if randf() < 0.5:
-					boss["vy"] = -950.0               # leap towards the player
-					boss["jvx"] = boss["dir"] * (200.0 + rage * 60.0)
-					boss["on_floor"] = false
-				else:
-					boss_shoot(rage)
-				boss["cd"] = 1.9 - rage * 0.35
+				boss_attack(str(boss_attacks.pick_random()), rage)
+				boss["cd"] = maxf(0.6, boss_cd - rage * 0.35)
 		else:
 			vx = boss["jvx"]
+		if boss["salvo"] > 0:
+			boss["salvo_t"] -= dt
+			if boss["salvo_t"] <= 0.0:
+				boss_shoot("bolt", rage)
+				boss["salvo"] -= 1
+				boss["salvo_t"] = 0.28
 
 	var vy: float = boss["vy"] + GRAVITY * dt
-	var res := move_box(bp, BOSS_SIZE, Vector2(vx, vy), dt)
+	var res := move_box(bp, boss_size, Vector2(vx, vy), dt)
 	bp = res["p"]
-	bp.x = clampf(bp.x, arena_l, W * T - BOSS_SIZE.x)
+	bp.x = clampf(bp.x, arena_l, W * T - boss_size.x)
 	boss["p"] = bp
+	if boss["rush"] and (res["wall"] or bp.x <= arena_l + 1.0 or bp.x >= W * T - boss_size.x - 1.0):
+		boss["rush"] = false
+		boss["stun"] = boss_stun * 1.8
+		boss["cd"] = boss_cd
+		burst(bp + Vector2(boss_size.x * (0.0 if boss["dir"] < 0 else 1.0), boss_size.y * 0.5), Color(1, 0.8, 0.4), 22, 320.0)
 	var landed: bool = res["floor"] and not boss["on_floor"]
 	boss["on_floor"] = res["floor"]
 	boss["vy"] = 0.0 if res["floor"] else res["v"].y
 	if landed:
-		burst(bp + Vector2(BOSS_SIZE.x * 0.5, BOSS_SIZE.y), Color(1, 0.8, 1), 14, 220.0)
+		burst(bp + Vector2(boss_size.x * 0.5, boss_size.y), Color(1, 0.8, 1), 14, 220.0)
 
 	# plasma bolts
 	for i in range(boss_shots.size() - 1, -1, -1):
 		var b: Dictionary = boss_shots[i]
 		b["p"] += b["v"] * dt
+		b["v"].y += float(b.get("g", 0.0)) * dt
 		if b["p"].x < arena_l - 20.0 or b["p"].x > W * T + 20.0:
+			boss_shots.remove_at(i)
+		elif b.has("g") and b["p"].y > GROUND_Y * T - 8.0:
+			burst(b["p"], boss_spike, 10, 200.0)
 			boss_shots.remove_at(i)
 		elif Rect2(p_pos, PLAYER_SIZE).intersects(Rect2(b["p"] - Vector2(10, 10), Vector2(20, 20))):
 			boss_shots.remove_at(i)
@@ -822,7 +859,7 @@ func update_boss(dt: float) -> void:
 			return
 
 	# touching the boss: stomp (or dash) it, otherwise it hurts. A stunned boss is harmless.
-	if Rect2(p_pos, PLAYER_SIZE).intersects(Rect2(bp, BOSS_SIZE)):
+	if Rect2(p_pos, PLAYER_SIZE).intersects(Rect2(bp, boss_size)):
 		var feet := p_pos.y + PLAYER_SIZE.y
 		var stomp := p_vel.y > 50.0 and feet < bp.y + 36.0
 		if stunned:
@@ -836,11 +873,32 @@ func update_boss(dt: float) -> void:
 			kill_player()
 
 
-func boss_shoot(rage: int) -> void:
+func boss_attack(kind: String, rage: int) -> void:
+	match kind:
+		"leap":
+			boss["vy"] = -950.0
+			boss["jvx"] = boss["dir"] * (200.0 + rage * 60.0) * boss_speed
+			boss["on_floor"] = false
+		"bolt", "lob":
+			boss_shoot(kind, rage)
+		"triple":
+			boss["salvo"] = 3
+			boss["salvo_t"] = 0.0
+		"charge":
+			boss["tele"] = maxf(0.35, 0.7 - rage * 0.12)   # warning shake, then the rush
+
+
+func boss_shoot(kind: String, rage: int) -> void:
 	var bp: Vector2 = boss["p"]
 	var d: int = boss["dir"]
+	if kind == "lob":
+		# arcing shot aimed at where the player stands now (lands ~1.1 s later)
+		var top := Vector2(bp.x + boss_size.x * 0.5 + d * 30.0, bp.y)
+		var dx := (p_pos.x + PLAYER_SIZE.x * 0.5) - top.x
+		boss_shots.append({"p": top, "v": Vector2(clampf(dx / 1.1, -420.0, 420.0), -620.0), "g": 1100.0})
+		return
 	boss_shots.append({
-		"p": Vector2(bp.x + BOSS_SIZE.x * 0.5 + d * 60.0, GROUND_Y * T - 26.0),
+		"p": Vector2(bp.x + boss_size.x * 0.5 + d * 60.0, GROUND_Y * T - 26.0),
 		"v": Vector2(d * (300.0 + rage * 80.0), 0.0),
 	})
 
@@ -848,12 +906,15 @@ func boss_shoot(rage: int) -> void:
 func hit_boss() -> void:
 	var bp: Vector2 = boss["p"]
 	boss["hp"] -= 1
-	boss["stun"] = 1.3
+	boss["stun"] = boss_stun
+	boss["rush"] = false
+	boss["tele"] = 0.0
+	boss["salvo"] = 0
 	boss["vy"] = -300.0
 	boss["on_floor"] = false
 	boss["jvx"] = 0.0
 	score += 500
-	burst(bp + BOSS_SIZE * 0.5, Color(1, 0.5, 0.2), 24, 320.0)
+	burst(bp + boss_size * 0.5, Color(1, 0.5, 0.2), 24, 320.0)
 	popups.append({"pos": bp + Vector2(0, -30), "text": "HIT! +500", "life": 1.0, "col": Color(1, 0.9, 0.3)})
 	if boss["hp"] <= 0:
 		boss["dying"] = 1.6
@@ -1527,6 +1588,9 @@ func draw_boss() -> void:
 	var o: Vector2 = boss["p"]
 	if boss["dying"] > 0.0:
 		o += Vector2(randf_range(-4, 4), randf_range(-3, 3))
+	if boss["tele"] > 0.0:
+		o.x += randf_range(-3.0, 3.0)
+		txt("!", o + Vector2(40, -26), 40, Color("ff3f5a"))
 	var d: int = boss["dir"]
 	var stunned: bool = boss["stun"] > 0.0
 	var flash := stunned and int(t * 16.0) % 2 == 0

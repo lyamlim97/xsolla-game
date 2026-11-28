@@ -21,6 +21,11 @@ var arena_l := 144.0 * T
 var boss_trigger_x := 146.0 * T
 var boss_spawn_x := 7400.0
 var checkpoint_cols: Array = []   # tile columns of the checkpoints (first one unlocks dash)
+var theme: Dictionary = {}   # visual theme of the current level (see levels.gd)
+var boss_name := "RAJA DURIAN"
+var boss_style := "durian"
+var boss_body := Color("b5c24a")
+var boss_spike := Color("5f7d27")
 var grid := {}               # Vector2i -> String tile type
 var bumps := {}              # Vector2i -> remaining bump anim time
 var coins: Array = []        # Vector2 positions (each one is a piece of food)
@@ -153,6 +158,11 @@ func build_level() -> void:
 	boss_trigger_x = float(bd["trigger"]) * T
 	boss_hp = int(bd["hp"])
 	boss_spawn_x = float(bd["spawn_px"])
+	boss_name = str(bd["name"])
+	boss_style = str(bd["style"])
+	boss_body = Color(str(bd["body"]))
+	boss_spike = Color(str(bd["spike"]))
+	theme = levels[cur_level]["theme"]
 	assign_foods()
 	reset_boss()
 
@@ -749,7 +759,7 @@ func update_boss(dt: float) -> void:
 	if not boss["active"]:
 		if p_pos.x > boss_trigger_x:
 			boss["active"] = true
-			popups.append({"pos": Vector2(p_pos.x - 80, 200), "text": "BOSS: RAJA DURIAN", "life": 2.2, "col": Color(1, 0.4, 0.5)})
+			popups.append({"pos": Vector2(p_pos.x - 80, 200), "text": "BOSS: " + boss_name, "life": 2.2, "col": Color(1, 0.4, 0.5)})
 		return
 
 	# energy barrier keeps the player in the arena
@@ -1052,10 +1062,15 @@ func draw_cloud(p: Vector2, s: float) -> void:
 	draw_rect(Rect2(p, Vector2(66, 26) * s), c)
 
 
+func tc(key: String) -> Color:
+	return Color(str(theme[key]))
+
+
 func draw_sky() -> void:
-	var top := Color("5fa8d8")
-	var mid := Color("ffe2b0")
-	var bot := Color("ffb98a")
+	var sky: Array = theme["sky"]
+	var top := Color(str(sky[0]))
+	var mid := Color(str(sky[1]))
+	var bot := Color(str(sky[2]))
 	var bands := 36
 	var bh := (H * T) / float(bands) + 1.0
 	for i in bands:
@@ -1063,10 +1078,11 @@ func draw_sky() -> void:
 		var c := top.lerp(mid, minf(f * 1.6, 1.0)) if f < 0.625 else mid.lerp(bot, (f - 0.625) / 0.375)
 		draw_rect(Rect2(0, i * (H * T) / float(bands), SCREEN_W, bh), c)
 	# sun
-	var sun := Vector2(930 - cam_x * 0.03, 250)
-	draw_circle(sun, 150, Color(1, 0.95, 0.75, 0.2))
-	draw_circle(sun, 105, Color(1, 0.95, 0.75, 0.38))
-	draw_circle(sun, 70, Color("fff4c9"))
+	var sun := Vector2(930 - cam_x * 0.03, float(theme["sun_y"]))
+	var sc := tc("sun_col")
+	draw_circle(sun, 150, Color(sc.r, sc.g, sc.b, 0.2))
+	draw_circle(sun, 105, Color(sc.r, sc.g, sc.b, 0.38))
+	draw_circle(sun, 70, tc("sun_core"))
 	# drifting clouds
 	for i in 7:
 		var cx := fposmod(hash01(i + 40) * (SCREEN_W + 400.0) - cam_x * (0.04 + hash01(i) * 0.03) + t * 6.0, SCREEN_W + 400.0) - 200.0
@@ -1084,7 +1100,9 @@ func draw_far_skyline() -> void:
 	var f := 0.15
 	var base := 650.0
 	var start := floori(cam_x * f / 70.0)
-	var pal := [Color("8fa9c4"), Color("9db3cb"), Color("a9bdd1"), Color("98aec8")]
+	var pal: Array = []
+	for hx in theme["skyline"]:
+		pal.append(Color(str(hx)))
 	for i in range(start, start + 21):
 		var bx := i * 70.0 - cam_x * f
 		var bw := 50.0 + hash01(i) * 36.0
@@ -1105,9 +1123,65 @@ func draw_landmarks() -> void:
 	var k0 := floori(cam_x * f / period)
 	for k in range(k0 - 1, k0 + 2):
 		var ox := k * period - cam_x * f
-		draw_petronas(ox + 700.0, 660.0)
-		draw_kl_tower(ox + 1500.0, 660.0)
-		draw_merdeka(ox + 2050.0, 660.0)
+		if theme["landmarks"] == "putrajaya":
+			draw_putra_mosque(ox + 700.0, 660.0)
+			draw_seri_wawasan(ox + 1500.0, 660.0)
+			draw_perdana_putra(ox + 2050.0, 660.0)
+		else:
+			draw_petronas(ox + 700.0, 660.0)
+			draw_kl_tower(ox + 1500.0, 660.0)
+			draw_merdeka(ox + 2050.0, 660.0)
+
+
+func dome_pts(c: Vector2, rx: float, ry: float) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	for i in 17:
+		var a := PI + PI * float(i) / 16.0
+		pts.append(c + Vector2(cos(a) * rx, sin(a) * ry))
+	return pts
+
+
+## Putrajaya: the pink-domed Putra Mosque with its tall minaret.
+func draw_putra_mosque(x: float, gy: float) -> void:
+	var wall := Color("f3dfe2")
+	var pink := Color("e79ab8")
+	var pink_d := Color("c97a9a")
+	draw_rect(Rect2(x - 110, gy - 96, 220, 96), wall)
+	draw_rect(Rect2(x - 110, gy - 96, 220, 6), pink_d)
+	for i in 7:
+		draw_rect(Rect2(x - 96 + i * 28, gy - 70, 14, 44), pink_d)
+	draw_colored_polygon(dome_pts(Vector2(x, gy - 96), 76.0, 96.0), pink)
+	for k in range(-2, 3):
+		draw_line(Vector2(x + k * 30.0, gy - 96), Vector2(x + k * 8.0, gy - 186), pink_d, 2.0)
+	draw_line(Vector2(x, gy - 192), Vector2(x, gy - 228), Color("f4f7fb"), 3.0)
+	draw_rect(Rect2(x + 138, gy - 330, 18, 330), wall)
+	draw_rect(Rect2(x + 148, gy - 330, 8, 330), Color("dcc4ca"))
+	draw_rect(Rect2(x + 132, gy - 290, 30, 8), pink_d)
+	draw_colored_polygon(PackedVector2Array([Vector2(x + 135, gy - 330), Vector2(x + 159, gy - 330), Vector2(x + 147, gy - 368)]), pink)
+
+
+## Putrajaya: Seri Wawasan, the cable-stayed bridge with a single mast.
+func draw_seri_wawasan(x: float, gy: float) -> void:
+	var deck_y := gy - 110.0
+	draw_rect(Rect2(x - 300, deck_y, 600, 10), Color("e8e4f0"))
+	draw_rect(Rect2(x - 300, deck_y + 10, 600, 4), Color("b8b0cc"))
+	for px in [-270.0, -150.0, 150.0, 270.0]:
+		draw_rect(Rect2(x + px, deck_y + 14, 12, 110), Color("c9c2d8"))
+	draw_colored_polygon(PackedVector2Array([Vector2(x - 10, deck_y), Vector2(x + 10, deck_y), Vector2(x + 4, gy - 440), Vector2(x - 4, gy - 440)]), Color("f4f1fa"))
+	for i in 8:
+		var cy := gy - 430.0 + i * 14.0
+		draw_line(Vector2(x, cy), Vector2(x - 40.0 - i * 32.0, deck_y), Color("fbfaff"), 2.0)
+		draw_line(Vector2(x, cy), Vector2(x + 40.0 + i * 32.0, deck_y), Color("fbfaff"), 2.0)
+
+
+## Putrajaya: Perdana Putra, the green-domed office of the Prime Minister.
+func draw_perdana_putra(x: float, gy: float) -> void:
+	draw_rect(Rect2(x - 90, gy - 80, 180, 80), Color("e9e2cf"))
+	draw_rect(Rect2(x - 90, gy - 80, 180, 5), Color("c9bfa4"))
+	for i in 6:
+		draw_rect(Rect2(x - 78 + i * 28, gy - 58, 12, 38), Color("b8ae92"))
+	draw_colored_polygon(dome_pts(Vector2(x, gy - 80), 44.0, 58.0), Color("5fae7e"))
+	draw_line(Vector2(x, gy - 138), Vector2(x, gy - 160), Color("f4f7fb"), 3.0)
 
 
 func draw_petronas(x: float, gy: float) -> void:
@@ -1171,8 +1245,12 @@ func draw_near_buildings() -> void:
 	var f := 0.6
 	var sp := 280.0
 	var start := floori(cam_x * f / sp)
-	var pal := [Color("f2b48c"), Color("9fd3b4"), Color("f5d77a"), Color("9cc5e3"), Color("eaa3a0")]
-	var signs := ["KOPITIAM", "TEH TARIK", "ROTI CANAI", "NASI LEMAK", "KEDAI RUNCIT", "JALAN ALOR", "MEE REBUS", "CENDOL"]
+	var pal: Array = []
+	for hx in theme["near"]:
+		pal.append(Color(str(hx)))
+	var signs: Array = theme["signs"]
+	var roof := tc("roof")
+	var roof_hi := tc("roof_hi")
 	var base := 640.0
 	for i in range(start, start + 6):
 		var bx := i * sp - cam_x * f
@@ -1184,8 +1262,8 @@ func draw_near_buildings() -> void:
 		draw_rect(Rect2(bx, base - bh, bw, bh), c)
 		draw_rect(Rect2(bx, base - bh, bw, bh), c.darkened(0.25), false, 3.0)
 		# tiled roof edge
-		draw_rect(Rect2(bx - 8, base - bh - 14, bw + 16, 14), Color("b5553a"))
-		draw_rect(Rect2(bx - 8, base - bh - 14, bw + 16, 4), Color("d9785a"))
+		draw_rect(Rect2(bx - 8, base - bh - 14, bw + 16, 14), roof)
+		draw_rect(Rect2(bx - 8, base - bh - 14, bw + 16, 4), roof_hi)
 		for fl in floors:
 			var fy := base - bh + 14.0 + fl * fh
 			if fl < floors - 1:
@@ -1225,11 +1303,28 @@ func draw_near_buildings() -> void:
 		if hash01(i + 55) > 0.55:
 			draw_rect(Rect2(bx + bw * 0.5, base - bh - 66, 3, 52), Color("d8d4c8"))
 			draw_jalur(Vector2(bx + bw * 0.5 + 3, base - bh - 66), 40.0, 22.0)
-	# ground band behind the playfield
-	draw_rect(Rect2(0, 626, SCREEN_W, 94), Color("6b4a3a"))
+	# ground band behind the playfield (water on lake levels, so pits look like the lake)
+	if theme["backdrop"] == "lake":
+		draw_lake()
+	else:
+		draw_rect(Rect2(0, 626, SCREEN_W, 94), tc("band"))
+
+
+func draw_lake() -> void:
+	draw_rect(Rect2(0, 626, SCREEN_W, 94), Color("5fb0d0"))
+	draw_rect(Rect2(0, 626, SCREEN_W, 6), Color("a8dcea"))
+	draw_rect(Rect2(0, 668, SCREEN_W, 52), Color("4a98ba"))
+	for i in 26:
+		var wx := fposmod(hash01(i + 300) * (SCREEN_W + 200.0) - cam_x * 0.5 + sin(t + i) * 6.0, SCREEN_W + 200.0) - 100.0
+		var wy := 640.0 + hash01(i + 350) * 70.0
+		var wa := 0.25 + 0.3 * (0.5 + 0.5 * sin(t * 2.5 + i * 1.7))
+		draw_rect(Rect2(wx, wy, 22.0 + hash01(i) * 22.0, 3), Color(1, 1, 1, wa))
 
 
 func draw_monorail() -> void:
+	if theme["backdrop"] == "lake":
+		draw_bridge_backdrop()
+		return
 	var f := 0.8
 	var ty := 300.0
 	draw_rect(Rect2(0, ty, SCREEN_W, 10), Color("bdb5a6"))
@@ -1249,6 +1344,22 @@ func draw_monorail() -> void:
 		for w in 6:
 			draw_rect(Rect2(cx + 10 + w * 28, ty - 32, 20, 12), Color("5f8fa8"))
 	draw_colored_polygon(PackedVector2Array([Vector2(tx - 20, ty), Vector2(tx, ty - 40), Vector2(tx, ty)]), RED)
+
+
+## Putrajaya: a long low bridge in the monorail slot, with lamp posts.
+func draw_bridge_backdrop() -> void:
+	var f := 0.8
+	var ty := 300.0
+	draw_rect(Rect2(0, ty, SCREEN_W, 10), Color("e3dcef"))
+	draw_rect(Rect2(0, ty + 10, SCREEN_W, 3), Color("b8b0cc"))
+	var sp := 240.0
+	var start := floori(cam_x * f / sp)
+	for i in range(start, start + 7):
+		var px := i * sp - cam_x * f
+		draw_rect(Rect2(px, ty + 13, 14, 340), Color("c9c2d8"))
+		draw_rect(Rect2(px - 10, ty + 13, 34, 8), Color("ddd7ea"))
+		draw_line(Vector2(px + 7, ty), Vector2(px + 7, ty - 34), Color("a89fc0"), 3.0)
+		draw_circle(Vector2(px + 7, ty - 38), 6.0, Color("ffe9a8"))
 
 
 # --------------------------------------------------------------- world ---
@@ -1271,18 +1382,19 @@ func draw_tiles() -> void:
 			var r := tile_rect(tp)
 			match grid[tp]:
 				"G":
-					draw_rect(r, Color("9b5a34"))
-					draw_rect(Rect2(r.position, Vector2(T, 11)), Color("6fa84a"))
-					draw_rect(Rect2(r.position, Vector2(T, 4)), Color("9ccf6a"))
-					for k in 4:
-						var gx := r.position.x + 6.0 + k * 12.0
-						draw_colored_polygon(PackedVector2Array([Vector2(gx, r.position.y + 11), Vector2(gx + 4, r.position.y + 11), Vector2(gx + 2, r.position.y + 17)]), Color("6fa84a"))
-					draw_line(r.position + Vector2(T / 2.0, 22), r.position + Vector2(T / 2.0, T), Color("7d4727"), 2.0)
+					draw_rect(r, tc("dirt"))
+					draw_rect(Rect2(r.position, Vector2(T, 11)), tc("grass"))
+					draw_rect(Rect2(r.position, Vector2(T, 4)), tc("grass_hi"))
+					if theme["blades"]:
+						for k in 4:
+							var gx := r.position.x + 6.0 + k * 12.0
+							draw_colored_polygon(PackedVector2Array([Vector2(gx, r.position.y + 11), Vector2(gx + 4, r.position.y + 11), Vector2(gx + 2, r.position.y + 17)]), tc("grass"))
+					draw_line(r.position + Vector2(T / 2.0, 22), r.position + Vector2(T / 2.0, T), tc("dirt_seam"), 2.0)
 				"D":
-					draw_rect(r, Color("7a4a2a"))
-					draw_rect(r, Color("5e3519"), false, 2.0)
+					draw_rect(r, tc("dirt2"))
+					draw_rect(r, tc("dirt_edge"), false, 2.0)
 					var m := r.position + Vector2(T / 2.0, T / 2.0)
-					draw_polyline(PackedVector2Array([m + Vector2(0, -14), m + Vector2(14, 0), m + Vector2(0, 14), m + Vector2(-14, 0), m + Vector2(0, -14)]), Color("b9783f"), 2.0)
+					draw_polyline(PackedVector2Array([m + Vector2(0, -14), m + Vector2(14, 0), m + Vector2(0, 14), m + Vector2(-14, 0), m + Vector2(0, -14)]), tc("dirt_line"), 2.0)
 					draw_circle(m, 3.0, Color("d9a05f"))
 				"B":
 					draw_rect(r, Color("c9573a"))
@@ -1418,9 +1530,13 @@ func draw_boss() -> void:
 	var d: int = boss["dir"]
 	var stunned: bool = boss["stun"] > 0.0
 	var flash := stunned and int(t * 16.0) % 2 == 0
-	var body := Color("f6f6d0") if flash else Color("b5c24a")
-	var spike := Color("e8e8b0") if flash else Color("5f7d27")
+	var body := Color("f6f6d0") if flash else boss_body
+	var spike := Color("e8e8b0") if flash else boss_spike
 	var c := o + Vector2(48, 54)
+	if boss_style == "warden":
+		draw_boss_warden(o, d, stunned, body, spike)
+		draw_boss_shots()
+		return
 	# feet
 	draw_rect(Rect2(o + Vector2(14, 86), Vector2(28, 10)), WOOD_D)
 	draw_rect(Rect2(o + Vector2(54, 86), Vector2(28, 10)), WOOD_D)
@@ -1430,7 +1546,7 @@ func draw_boss() -> void:
 		draw_colored_polygon(PackedVector2Array([c + Vector2(cos(a - 0.14), sin(a - 0.14)) * 40.0, c + Vector2(cos(a), sin(a)) * 58.0, c + Vector2(cos(a + 0.14), sin(a + 0.14)) * 40.0]), spike)
 	draw_circle(c, 44.0, body)
 	draw_circle(c + Vector2(-12, -14), 18.0, body.lightened(0.25))
-	draw_arc(c, 44.0, 0, TAU, 32, Color("5f7d27"), 3.0)
+	draw_arc(c, 44.0, 0, TAU, 32, spike, 3.0)
 	# gold crown
 	var cr := o + Vector2(48, 6)
 	draw_colored_polygon(PackedVector2Array([cr + Vector2(-22, 8), cr + Vector2(-22, -14), cr + Vector2(-11, -2), cr + Vector2(0, -20), cr + Vector2(11, -2), cr + Vector2(22, -14), cr + Vector2(22, 8)]), GOLD)
@@ -1457,14 +1573,56 @@ func draw_boss() -> void:
 		draw_colored_polygon(PackedVector2Array([c + Vector2(-22, 14), c + Vector2(22, 14), c + Vector2(16, 32), c + Vector2(-16, 32)]), Color("5a1f1a"))
 		for i in 5:
 			draw_colored_polygon(PackedVector2Array([c + Vector2(-18.0 + i * 9.0, 14), c + Vector2(-10.0 + i * 9.0, 14), c + Vector2(-14.0 + i * 9.0, 22)]), Color.WHITE)
-	# thrown durian seeds
+	draw_boss_shots()
+
+
+func draw_boss_shots() -> void:
 	for b in boss_shots:
 		var bp: Vector2 = b["p"]
+		if boss_style == "warden":
+			# glowing cable-pulse orb
+			draw_circle(bp, 15.0, Color(boss_body.r, boss_body.g, boss_body.b, 0.35))
+			draw_circle(bp, 10.0, boss_spike)
+			draw_circle(bp, 5.0, Color.WHITE)
+			continue
 		for i in 8:
 			var a2 := t * 8.0 + float(i) * TAU / 8.0
 			draw_colored_polygon(PackedVector2Array([bp + Vector2(cos(a2 - 0.3), sin(a2 - 0.3)) * 8.0, bp + Vector2(cos(a2), sin(a2)) * 15.0, bp + Vector2(cos(a2 + 0.3), sin(a2 + 0.3)) * 8.0]), Color("5f7d27"))
 		draw_circle(bp, 10.0, Color("8a5a2b"))
 		draw_circle(bp + Vector2(-3, -3), 4.0, Color("c79a5a"))
+
+## Bridge Warden (Putrajaya): a domed guardian with taut cables fanning from its head.
+func draw_boss_warden(o: Vector2, d: int, stunned: bool, body: Color, accent: Color) -> void:
+	# feet
+	draw_rect(Rect2(o + Vector2(14, 86), Vector2(28, 10)), WOOD_D)
+	draw_rect(Rect2(o + Vector2(54, 86), Vector2(28, 10)), WOOD_D)
+	# cables fanning out like the bridge it guards
+	for k in 5:
+		var tx := -6.0 + k * 26.0
+		draw_line(o + Vector2(48, 4), o + Vector2(tx, 70), accent, 3.0)
+	# torso
+	draw_rect(Rect2(o + Vector2(16, 40), Vector2(64, 48)), body)
+	draw_rect(Rect2(o + Vector2(16, 40), Vector2(64, 6)), accent)
+	draw_rect(Rect2(o + Vector2(16, 82), Vector2(64, 6)), accent)
+	draw_circle(o + Vector2(48, 64), 9.0, accent)
+	draw_circle(o + Vector2(48, 64), 4.0, Color.WHITE)
+	# dome head with a finial
+	draw_colored_polygon(dome_pts(o + Vector2(48, 42), 34.0, 38.0), body.lightened(0.1))
+	draw_polyline(dome_pts(o + Vector2(48, 42), 34.0, 38.0), accent, 3.0)
+	draw_line(o + Vector2(48, 4), o + Vector2(48, -14), Color("f4f7fb"), 3.0)
+	draw_circle(o + Vector2(48, -16), 4.0, GOLD)
+	# visor and eyes
+	draw_rect(Rect2(o + Vector2(26, 22), Vector2(44, 14)), INK)
+	if boss["active"] and not stunned:
+		draw_rect(Rect2(o + Vector2(30 + d * 3, 25), Vector2(12, 8)), Color("ff3f5a"))
+		draw_rect(Rect2(o + Vector2(54 + d * 3, 25), Vector2(12, 8)), Color("ff3f5a"))
+	else:
+		draw_line(o + Vector2(30, 29), o + Vector2(42, 29), Color("8a7a9a"), 3.0)
+		draw_line(o + Vector2(54, 29), o + Vector2(66, 29), Color("8a7a9a"), 3.0)
+	if stunned:
+		for i in 3:
+			draw_colored_polygon(star_pts(o + Vector2(48 + cos(t * 5.0 + i * 2.1) * 30.0, -22.0 + sin(t * 5.0 + i * 2.1) * 4.0), 6.0), GOLD)
+
 
 # ------------------------------------------------------------- enemies ---
 
@@ -1784,7 +1942,7 @@ func draw_hud() -> void:
 	txt("MAKANAN", Vector2(260, 22), 16, Color("ffe14a"))
 	txt("x %02d" % coin_count, Vector2(260, 46), 26, Color.WHITE)
 	txt("NEGERI", Vector2(500, 22), 16, Color("b8e6a0"))
-	txt(str(levels[cur_level]["desc"]).to_upper(), Vector2(500, 46), 26, Color.WHITE)
+	txt(str(levels[cur_level]["name"]).to_upper(), Vector2(500, 46), 26, Color.WHITE)
 	txt("MASA", Vector2(800, 22), 16, Color("9ad8ff"))
 	txt("%03d" % maxi(0, int(time_left)), Vector2(800, 46), 26, Color.WHITE)
 	txt("NYAWA", Vector2(990, 22), 16, Color("ff9a9a"))
@@ -1794,7 +1952,7 @@ func draw_hud() -> void:
 	if boss["active"] and not boss["done"]:
 		var bw := 420.0
 		var bx := (SCREEN_W - bw) * 0.5
-		txt("RAJA DURIAN", Vector2(bx, 82), 18, Color("ff6a7a"), HORIZONTAL_ALIGNMENT_CENTER, bw)
+		txt(boss_name, Vector2(bx, 82), 18, Color("ff6a7a"), HORIZONTAL_ALIGNMENT_CENTER, bw)
 		draw_rect(Rect2(bx - 3, 90, bw + 6, 20), Color(0, 0, 0, 0.7))
 		draw_rect(Rect2(bx, 93, bw * float(maxi(boss["hp"], 0)) / boss_hp, 14), Color("ff3f5a"))
 		for i in range(1, boss_hp):

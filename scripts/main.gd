@@ -8,17 +8,19 @@ const H := 15                # level height in tiles
 const SCREEN_W := 1280.0
 const GROUND_Y := 13         # first ground row
 const GRAVITY := 1900.0
-const FLAG_X := 150
 
 const PLAYER_SIZE := Vector2(30, 42)
 const ENEMY_SIZE := Vector2(40, 36)
 
 # boss arena: flat ground after the stairs
 const BOSS_SIZE := Vector2(96, 96)
-const BOSS_HP := 3
-const ARENA_L := 144.0 * T
-const BOSS_TRIGGER_X := 146.0 * T
 
+var flag_x := 150            # goal portal column (set per level in build_level)
+var boss_hp := 3
+var arena_l := 144.0 * T
+var boss_trigger_x := 146.0 * T
+var boss_spawn_x := 7400.0
+var checkpoint_cols: Array = []   # tile columns of the checkpoints (first one unlocks dash)
 var grid := {}               # Vector2i -> String tile type
 var bumps := {}              # Vector2i -> remaining bump anim time
 var coins: Array = []        # Vector2 positions (each one is a piece of food)
@@ -35,7 +37,7 @@ var state := "title"         # title, menu, play, dead, over, win
 const PER_PAGE := 4
 const COLS := 2
 const LEVEL_COUNT := 16     # 4 pages x 4 levels
-var levels := [{"name": "Test", "desc": "Neon streets of KL", "open": true}]
+var levels: Array = []
 var menu_sel := 0
 var cur_level := 0
 var t := 0.0
@@ -79,8 +81,7 @@ var settings: CanvasLayer
 
 
 func _ready() -> void:
-	for i in range(2, LEVEL_COUNT + 1):
-		levels.append({"name": "Level %d" % i, "desc": "Coming soon", "open": false})
+	levels = preload("res://scripts/levels.gd").all()
 	font = ThemeDB.fallback_font
 	settings = preload("res://scripts/settings.gd").new()
 	add_child(settings)
@@ -99,7 +100,9 @@ func build_level() -> void:
 	grid.clear()
 	coins.clear()
 	enemies.clear()
-	var gaps := [22, 23, 38, 39, 40, 62, 63, 78, 79, 80, 81, 100, 101, 118, 119]
+	var L: Dictionary = levels[cur_level]["layout"]
+	flag_x = int(L["flag_x"])
+	var gaps: Array = L["gaps"]
 	for x in W:
 		if x in gaps:
 			continue
@@ -107,78 +110,49 @@ func build_level() -> void:
 		set_t(x, GROUND_Y + 1, "D")
 
 	# floating block rows
-	block_row(14, 9, "B?B?B")
-	block_row(18, 6, "?")
-	block_row(30, 9, "BBB")
-	block_row(33, 6, "?B?")
-	block_row(44, 9, "B?B")
-	block_row(52, 8, "BBBBB")
-	block_row(54, 5, "??")
-	block_row(66, 9, "B?B?B?B")
-	block_row(86, 9, "?BBB?")
-	block_row(94, 7, "BBB")
-	block_row(104, 9, "B?B")
-	block_row(110, 6, "?B?B?")
-	block_row(122, 9, "BBBB")
-	block_row(126, 6, "???")
+	for r in L["rows"]:
+		block_row(int(r[0]), int(r[1]), str(r[2]))
 
 	# conduits (pipes)
-	pipe(28, 2)
-	pipe(47, 3)
-	pipe(58, 2)
-	pipe(72, 4)
-	pipe(90, 3)
-	pipe(114, 2)
+	for pp in L["pipes"]:
+		pipe(int(pp[0]), int(pp[1]))
 
-	# stairs before the goal
-	for i in 5:
-		for j in i + 1:
-			set_t(132 + i, GROUND_Y - 1 - j, "S")
-	for i in 4:
-		for j in 4 - i:
-			set_t(140 + i, GROUND_Y - 1 - j, "S")
+	# stairs: one column per height
+	for st in L["stairs"]:
+		var heights: Array = st[1]
+		for i in heights.size():
+			for j in int(heights[i]):
+				set_t(int(st[0]) + i, GROUND_Y - 1 - j, "S")
 
 	# coins: arcs over gaps and lines above blocks
-	for g in [22, 38, 62, 78, 100, 118]:
-		var span := 2
-		if g == 38:
-			span = 3
-		elif g == 78:
-			span = 4
+	for arc_def in L["coin_arcs"]:
+		var g := int(arc_def[0])
+		var span := int(arc_def[1])
 		for k in span:
 			var cx: float = (g + k + 0.5) * T
 			var arc := sin(float(k + 1) / float(span + 1) * PI)
 			coins.append(Vector2(cx, (GROUND_Y - 2.0) * T - arc * 90.0))
-	for x in range(30, 33):
-		coins.append(Vector2((x + 0.5) * T, 7.5 * T))
-	for x in range(52, 57):
-		coins.append(Vector2((x + 0.5) * T, 6.5 * T))
-	for x in range(86, 91):
-		coins.append(Vector2((x + 0.5) * T, 7.5 * T))
-	for x in range(94, 97):
-		coins.append(Vector2((x + 0.5) * T, 5.5 * T))
-	for x in range(122, 126):
-		coins.append(Vector2((x + 0.5) * T, 7.5 * T))
+	for ln in L["coin_lines"]:
+		for x in range(int(ln[0]), int(ln[1])):
+			coins.append(Vector2((x + 0.5) * T, float(ln[2]) * T))
 
 	# power-ups hidden in some ? blocks
 	powerups.clear()
-	power_blocks = {
-		Vector2i(18, 6): "shield",
-		Vector2i(33, 6): "magnet",
-		Vector2i(35, 6): "speed",
-		Vector2i(67, 9): "shield",
-		Vector2i(86, 9): "speed",
-		Vector2i(110, 6): "magnet",
-		Vector2i(126, 6): "shield",
-	}
+	power_blocks = {}
+	for pb in L["power_blocks"]:
+		power_blocks[Vector2i(int(pb[0]), int(pb[1]))] = str(pb[2])
 
 	# enemies: walking drones, rolling wheel robots, flying bots
-	for ex in [16, 34, 50, 75, 97, 112, 124]:
-		add_enemy(ex, "drone")
-	for ex in [26, 42, 56, 68, 84, 106, 129]:
-		add_enemy(ex, "roller")
-	for ex in [40, 60, 82, 98, 120]:
-		add_enemy(ex, "flyer")
+	for kind in L["enemies"]:
+		for ex in L["enemies"][kind]:
+			add_enemy(int(ex), str(kind))
+
+	checkpoint_cols = L["checkpoints"]
+	var bd: Dictionary = L["boss"]
+	arena_l = float(bd["arena_l"]) * T
+	boss_trigger_x = float(bd["trigger"]) * T
+	boss_hp = int(bd["hp"])
+	boss_spawn_x = float(bd["spawn_px"])
 	assign_foods()
 	reset_boss()
 
@@ -584,18 +558,17 @@ func update_play(dt: float) -> void:
 	elif not p_on_floor:
 		p_anim = 1.5
 
-	# checkpoint
-	if p_pos.x > 75 * T and checkpoint.x < 75 * T:
-		checkpoint = Vector2(76 * T, (GROUND_Y - 1) * T - 4)
-		popups.append({"pos": p_pos + Vector2(0, -50), "text": "CHECKPOINT!", "life": 1.4, "col": Color(0.6, 1, 0.5)})
-		set_expr("happy", 1.0)
-		if not dash_unlocked:
-			dash_unlocked = true
-			popups.append({"pos": p_pos + Vector2(-30, -85), "text": "TARIK DASH UNLOCKED! (C / button)", "life": 2.8, "col": Color(1, 0.7, 0.3)})
-
-	if p_pos.x > 130 * T and checkpoint.x < 130 * T:
-		checkpoint = Vector2(131 * T, (GROUND_Y - 1) * T - 4)
-		popups.append({"pos": p_pos + Vector2(0, -50), "text": "CHECKPOINT!", "life": 1.4, "col": Color(0.4, 1, 0.6)})
+	# checkpoints (the first one also unlocks the dash)
+	for ci in checkpoint_cols.size():
+		var cc: int = checkpoint_cols[ci]
+		if p_pos.x > cc * T and checkpoint.x < cc * T:
+			checkpoint = Vector2((cc + 1) * T, (GROUND_Y - 1) * T - 4)
+			popups.append({"pos": p_pos + Vector2(0, -50), "text": "CHECKPOINT!", "life": 1.4, "col": Color(0.6, 1, 0.5)})
+			if ci == 0:
+				set_expr("happy", 1.0)
+				if not dash_unlocked:
+					dash_unlocked = true
+					popups.append({"pos": p_pos + Vector2(-30, -85), "text": "TARIK DASH UNLOCKED! (C / button)", "life": 2.8, "col": Color(1, 0.7, 0.3)})
 
 	# fall in a pit
 	if p_pos.y > H * T + 60:
@@ -613,7 +586,7 @@ func update_play(dt: float) -> void:
 	update_boss(dt)
 
 	# goal (only open once the boss is beaten)
-	if p_pos.x > FLAG_X * T and state == "play" and boss["done"]:
+	if p_pos.x > flag_x * T and state == "play" and boss["done"]:
 		var bonus := int(time_left) * 10
 		score += 1000 + bonus
 		popups.append({"pos": p_pos + Vector2(0, -60), "text": "+%d" % (1000 + bonus), "life": 2.0, "col": Color(1, 0.85, 0.2)})
@@ -762,9 +735,9 @@ func update_enemies(dt: float) -> void:
 
 func reset_boss() -> void:
 	boss = {
-		"p": Vector2(7400, GROUND_Y * T - BOSS_SIZE.y),
+		"p": Vector2(boss_spawn_x, GROUND_Y * T - BOSS_SIZE.y),
 		"vy": 0.0, "jvx": 0.0, "on_floor": true,
-		"hp": BOSS_HP, "active": false, "stun": 0.0,
+		"hp": boss_hp, "active": false, "stun": 0.0,
 		"dir": -1, "cd": 1.5, "dying": 0.0, "done": false,
 	}
 	boss_shots.clear()
@@ -774,13 +747,13 @@ func update_boss(dt: float) -> void:
 	if boss["done"] or state != "play":
 		return
 	if not boss["active"]:
-		if p_pos.x > BOSS_TRIGGER_X:
+		if p_pos.x > boss_trigger_x:
 			boss["active"] = true
 			popups.append({"pos": Vector2(p_pos.x - 80, 200), "text": "BOSS: RAJA DURIAN", "life": 2.2, "col": Color(1, 0.4, 0.5)})
 		return
 
 	# energy barrier keeps the player in the arena
-	p_pos.x = clampf(p_pos.x, ARENA_L, W * T - PLAYER_SIZE.x)
+	p_pos.x = clampf(p_pos.x, arena_l, W * T - PLAYER_SIZE.x)
 
 	var bp: Vector2 = boss["p"]
 	if boss["dying"] > 0.0:
@@ -793,7 +766,7 @@ func update_boss(dt: float) -> void:
 			popups.append({"pos": bp + Vector2(0, -20), "text": "BOSS DEFEATED! +5000", "life": 2.5, "col": Color(1, 1, 0.3)})
 		return
 
-	var rage: int = BOSS_HP - int(boss["hp"])   # 0..2, boss gets nastier as it is hurt
+	var rage: int = boss_hp - int(boss["hp"])   # 0..2, boss gets nastier as it is hurt
 	boss["stun"] = maxf(0.0, boss["stun"] - dt)
 	boss["cd"] -= dt
 	var stunned: bool = boss["stun"] > 0.0
@@ -819,7 +792,7 @@ func update_boss(dt: float) -> void:
 	var vy: float = boss["vy"] + GRAVITY * dt
 	var res := move_box(bp, BOSS_SIZE, Vector2(vx, vy), dt)
 	bp = res["p"]
-	bp.x = clampf(bp.x, ARENA_L, W * T - BOSS_SIZE.x)
+	bp.x = clampf(bp.x, arena_l, W * T - BOSS_SIZE.x)
 	boss["p"] = bp
 	var landed: bool = res["floor"] and not boss["on_floor"]
 	boss["on_floor"] = res["floor"]
@@ -831,7 +804,7 @@ func update_boss(dt: float) -> void:
 	for i in range(boss_shots.size() - 1, -1, -1):
 		var b: Dictionary = boss_shots[i]
 		b["p"] += b["v"] * dt
-		if b["p"].x < ARENA_L - 20.0 or b["p"].x > W * T + 20.0:
+		if b["p"].x < arena_l - 20.0 or b["p"].x > W * T + 20.0:
 			boss_shots.remove_at(i)
 		elif Rect2(p_pos, PLAYER_SIZE).intersects(Rect2(b["p"] - Vector2(10, 10), Vector2(20, 20))):
 			boss_shots.remove_at(i)
@@ -1049,7 +1022,7 @@ func _draw() -> void:
 	draw_powerups()
 	draw_stall()
 	if boss["active"] and not boss["done"]:
-		draw_rect(Rect2(ARENA_L - 4.0, 0, 6, GROUND_Y * T), Color(1, 0.75, 0.3, 0.35 + 0.15 * sin(t * 6.0)))
+		draw_rect(Rect2(arena_l - 4.0, 0, 6, GROUND_Y * T), Color(1, 0.75, 0.3, 0.35 + 0.15 * sin(t * 6.0)))
 	draw_boss()
 	for e in enemies:
 		draw_enemy(e)
@@ -1363,7 +1336,7 @@ func draw_coins() -> void:
 
 ## The finish line: a warung mamak with the Jalur Gemilang flying over it.
 func draw_stall() -> void:
-	var x := FLAG_X * T + 24.0
+	var x := flag_x * T + 24.0
 	var gy := float(GROUND_Y * T)
 	draw_rect(Rect2(x + 108, gy - 330, 5, 330), Color("d8d4c8"))
 	draw_circle(Vector2(x + 110.5, gy - 334), 6, GOLD)
@@ -1823,9 +1796,9 @@ func draw_hud() -> void:
 		var bx := (SCREEN_W - bw) * 0.5
 		txt("RAJA DURIAN", Vector2(bx, 82), 18, Color("ff6a7a"), HORIZONTAL_ALIGNMENT_CENTER, bw)
 		draw_rect(Rect2(bx - 3, 90, bw + 6, 20), Color(0, 0, 0, 0.7))
-		draw_rect(Rect2(bx, 93, bw * float(maxi(boss["hp"], 0)) / BOSS_HP, 14), Color("ff3f5a"))
-		for i in range(1, BOSS_HP):
-			draw_rect(Rect2(bx + bw * i / BOSS_HP - 1, 93, 2, 14), Color(0, 0, 0, 0.8))
+		draw_rect(Rect2(bx, 93, bw * float(maxi(boss["hp"], 0)) / boss_hp, 14), Color("ff3f5a"))
+		for i in range(1, boss_hp):
+			draw_rect(Rect2(bx + bw * i / boss_hp - 1, 93, 2, 14), Color(0, 0, 0, 0.8))
 
 	# active power-ups / abilities
 	if state == "play":
@@ -2122,7 +2095,7 @@ func update_cutscene(dt: float) -> void:
 	cut_t += dt
 	p_face = 1
 	p_vel = Vector2.ZERO
-	var stall_x := FLAG_X * T + 36.0
+	var stall_x := flag_x * T + 36.0
 	p_pos.x = move_toward(p_pos.x, stall_x, 140.0 * dt)
 	p_pos.y = move_toward(p_pos.y, float(GROUND_Y * T) - PLAYER_SIZE.y, 900.0 * dt)
 	p_on_floor = true

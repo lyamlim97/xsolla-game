@@ -3,8 +3,9 @@ extends Node
 ## Keys / volume / mute are saved to user://settings.cfg. The screens are drawn by main.gd.
 
 const PATH := "user://settings.cfg"
-const MAX_KEYS := 4
-const VERSION := 5   # bump when default keys change: older saved keys are then ignored
+const DEFAULT_VOLUME := 20
+const MAX_KEYS := 1
+const VERSION := 6   # bump when default keys change: older saved keys are then refreshed
 const ACTIONS: Array[String] = ["left", "right", "jump", "run", "dash", "throw", "scoop", "pause"]
 const LABELS := {
 	"left": "Move Left",
@@ -17,9 +18,9 @@ const LABELS := {
 	"pause": "Pause  (Esc always works)",
 }
 const DEFAULTS := {
-	"left": [KEY_LEFT, KEY_A],
-	"right": [KEY_RIGHT, KEY_D],
-	"jump": [KEY_SPACE, KEY_UP, KEY_W],
+	"left": [KEY_LEFT],
+	"right": [KEY_RIGHT],
+	"jump": [KEY_SPACE],
 	"run": [KEY_SHIFT],
 	"dash": [KEY_C],
 	"throw": [KEY_X],
@@ -28,7 +29,7 @@ const DEFAULTS := {
 }
 
 var binds := {}
-var volume := 20
+var volume := DEFAULT_VOLUME
 var muted := false
 var god_mode := false   # read by main.gd: no damage from enemies or shots (not saved)
 
@@ -42,43 +43,44 @@ func _ready() -> void:
 func reset_keys(write := true) -> void:
 	for a: String in ACTIONS:
 		binds[a] = DEFAULTS[a].duplicate()
+	volume = DEFAULT_VOLUME
+	muted = false
+	apply_audio()
 	if write:
 		save_settings()
 
 
-## True while any key bound to the action is held.
+## True while the single key bound to the action is held.
 func down(action: String) -> bool:
-	for k: int in binds[action]:
-		if Input.is_key_pressed(k) or Input.is_physical_key_pressed(k):
-			return true
-	return false
+	if not binds.has(action) or binds[action].is_empty():
+		return false
+	var k: int = binds[action][0]
+	return Input.is_key_pressed(k) or Input.is_physical_key_pressed(k)
 
 
 ## True if this keycode is bound to the action (for one-shot key events).
 func matches(action: String, keycode: int) -> bool:
-	return keycode in binds[action]
+	if not binds.has(action) or binds[action].is_empty():
+		return false
+	return binds[action][0] == keycode
 
 
 func key_text(action: String) -> String:
-	var names: Array[String] = []
-	for k: int in binds[action]:
-		names.append(OS.get_keycode_string(k))
-	return "  /  ".join(names)
+	if not binds.has(action) or binds[action].is_empty():
+		return "-"
+	return OS.get_keycode_string(binds[action][0])
 
 
-## The new key becomes the action's primary key; it is taken away from any other action.
+## Rebinds action to exactly one key. If the key was already bound to another action,
+## they cleanly swap keys so each action always maintains exactly one unique key.
 func rebind(action: String, code: int) -> void:
+	if code == KEY_NONE or code == KEY_ESCAPE:
+		return
+	var old_code: int = binds[action][0] if (binds.has(action) and not binds[action].is_empty()) else DEFAULTS[action][0]
 	for a: String in ACTIONS:
-		var kept: Array = binds[a].filter(func(k: int) -> bool: return k != code)
-		if kept.is_empty() and a != action:
-			for d: int in DEFAULTS[a]:   # never leave an action without a key
-				if d != code:
-					kept.append(d)
-					break
-		binds[a] = kept
-	var mine: Array = [code]
-	mine.append_array(binds[action])
-	binds[action] = mine.slice(0, MAX_KEYS)
+		if a != action and binds.has(a) and binds[a].has(code):
+			binds[a] = [old_code]
+	binds[action] = [code]
 	save_settings()
 
 
@@ -112,16 +114,20 @@ func load_settings() -> void:
 	var cf := ConfigFile.new()
 	if cf.load(PATH) != OK:
 		return
-	volume = clampi(int(cf.get_value("audio", "volume", 20)), 0, 100)
+	volume = clampi(int(cf.get_value("audio", "volume", DEFAULT_VOLUME)), 0, 100)
 	muted = false   # mute is not remembered: every launch starts with sound, at the saved volume
 	if int(cf.get_value("meta", "version", 1)) < VERSION:
-		return   # old key layout: keep the new defaults
+		reset_keys(true)
+		return   # refreshed to clean single-key defaults
 	for a: String in ACTIONS:
 		var saved: Variant = cf.get_value("keys", a, null)
 		if saved is Array:
-			var keys: Array = []
+			var valid_key := -1
 			for k: Variant in saved:
-				if k is int and keys.size() < MAX_KEYS:
-					keys.append(k)
-			if not keys.is_empty():
-				binds[a] = keys
+				if k is int and k > 0:
+					valid_key = k
+					break
+			if valid_key > 0:
+				binds[a] = [valid_key]
+		elif saved is int and saved > 0:
+			binds[a] = [saved]

@@ -402,8 +402,8 @@ var drown_t := 0.0        # a run is in progress and its result is not saved yet
 
 
 func _ready() -> void:
-	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC   # big hi-res sprites shrink smoothly
-	Input.use_accumulated_input = false   # deliver every input event, none are merged between frames
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS   # smooth downscaling without anisotropic sampler overhead
+	Input.use_accumulated_input = true   # merges high-frequency input events to prevent queue saturation
 	for i in LEVEL_COUNT:
 		if i < THEMES.size():
 			levels.append({"name": THEMES[i]["name"], "desc": THEMES[i]["desc"], "open": true})
@@ -1433,8 +1433,9 @@ func click(pos: Vector2) -> void:
 func _input(event: InputEvent) -> void:
 	# a key press while waiting for a new binding is captured first
 	if rebinding != "" and event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode != KEY_ESCAPE:
-			settings.rebind(rebinding, event.keycode)
+		var code: int = event.keycode if event.keycode != 0 else event.physical_keycode
+		if code != KEY_ESCAPE and code != 0:
+			settings.rebind(rebinding, code)
 		rebinding = ""
 		get_viewport().set_input_as_handled()
 		return
@@ -1621,11 +1622,7 @@ func _process(delta: float) -> void:
 				if intro_t >= INTRO_T * INTRO_TEXT.size():
 					open_profiles()
 		"play":
-			var steps := clampi(ceili(dt / 0.0085), 1, 4)
-			for _i in steps:
-				if state != "play":
-					break
-				update_play(dt / float(steps))
+			update_play(dt)
 		"talk":
 			talk_t += dt
 		"story":
@@ -2130,10 +2127,11 @@ func update_coins(dt: float) -> void:
 	if magnet_t > 0.0:
 		for i in coins.size():
 			var cpos: Vector2 = coins[i]
-			if cpos.distance_to(pc) < 260.0:
+			if absf(cpos.x - pc.x) < 260.0 and cpos.distance_squared_to(pc) < 67600.0:
 				coins[i] = cpos.move_toward(pc, 560.0 * dt)
 	for i in range(coins.size() - 1, -1, -1):
-		if coins[i].distance_to(pc) < 30.0:
+		var cpos: Vector2 = coins[i]
+		if absf(cpos.x - pc.x) < 32.0 and cpos.distance_squared_to(pc) < 900.0:
 			var fk: String = coin_kind[i]
 			var fpts: int = food_pts(fk)
 			var fname: String = FOOD_INFO[fk]["name"]
@@ -2636,8 +2634,14 @@ func kill_player(force := false) -> void:
 		burst(p_pos + PLAYER_SIZE * 0.5, Color(1, 0.6, 0.3), 20, 320.0)
 
 
+const MAX_PARTICLES := 120
+
+
 func burst(pos: Vector2, col: Color, n: int, speed: float) -> void:
-	for i in n:
+	if particles.size() >= MAX_PARTICLES:
+		return
+	var count := mini(n, MAX_PARTICLES - particles.size())
+	for i in count:
 		var a := randf() * TAU
 		particles.append({
 			"pos": pos,
@@ -3032,16 +3036,17 @@ func draw_npcs() -> void:
 			txt("!", Vector2(x - 20, by + 10), 26, Color("c8372d"), HORIZONTAL_ALIGNMENT_CENTER, 40.0)
 
 
+var _cached_sb := StyleBoxFlat.new()
+
 func rbox(r: Rect2, fill: Color, border: Color, radius: int, bw := 5) -> void:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = fill
-	sb.border_color = border
-	sb.set_border_width_all(bw)
-	sb.set_corner_radius_all(radius)
-	sb.shadow_color = Color(0, 0, 0, 0.35)
-	sb.shadow_size = 10
-	sb.shadow_offset = Vector2(0, 6)
-	draw_style_box(sb, r)
+	_cached_sb.bg_color = fill
+	_cached_sb.border_color = border
+	_cached_sb.set_border_width_all(bw)
+	_cached_sb.set_corner_radius_all(radius)
+	_cached_sb.shadow_color = Color(0, 0, 0, 0.35)
+	_cached_sb.shadow_size = 10
+	_cached_sb.shadow_offset = Vector2(0, 6)
+	draw_style_box(_cached_sb, r)
 
 
 func draw_talk_box() -> void:
@@ -4304,6 +4309,8 @@ func draw_power_icon(kind: String, c: Vector2, k: float) -> void:
 func draw_powerups() -> void:
 	for pu in powerups:
 		var p: Vector2 = pu["p"]
+		if p.x < cam_x - 60.0 or p.x > cam_x + SCREEN_W + 60.0:
+			continue
 		var c := p + Vector2(18, 18 + sin(t * 4.0 + p.x) * 3.0)
 		draw_circle(c, 25, Color(1, 0.9, 0.5, 0.3))
 		draw_circle(c, 21, CREAM)
@@ -4673,6 +4680,11 @@ func draw_boss_shots() -> void:
 # ------------------------------------------------------------- enemies ---
 
 func draw_enemy(e: Dictionary) -> void:
+	if not e.get("alive", false) and float(e.get("squash", 0.0)) <= 0.0:
+		return
+	var ex: float = e["p"].x
+	if ex < cam_x - 140.0 or ex > cam_x + SCREEN_W + 140.0:
+		return
 	if e["type"] == "barrel":
 		var bt := animal_sprite("it_barrel")
 		if bt != null and e["alive"]:
@@ -6019,7 +6031,7 @@ func draw_settings() -> void:
 			var shown: String = "Press a key..." if rebinding == a else settings.key_text(a)
 			txt(shown, Vector2(rx - 300.0, ty), 22, col if rebinding == "" else Color("ffe14a"), HORIZONTAL_ALIGNMENT_RIGHT, 300.0)
 		elif i == 3 + n:
-			txt("Reset keys to defaults", Vector2(lx, ty), 26, col)
+			txt("Reset settings to defaults", Vector2(lx, ty), 26, col)
 		else:
 			txt("Back", Vector2(lx, ty), 26, col)
 	var hint := "Press the new key  (ESC cancels)" if rebinding != "" else "UP / DOWN: choose    ENTER / CLICK: change    LEFT / RIGHT: adjust    ESC: back"

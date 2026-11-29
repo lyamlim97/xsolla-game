@@ -5,15 +5,21 @@ extends Node
 
 const DIR := "res://assets/audio/"
 const SCENES: Array[String] = ["city", "mountain", "jungle", "sea", "heritage", "melaka"]
-const MUSIC_DB := -7.0
-const AMB_DB := -9.0
+const MUSIC_DB := -15.0           # Lowered from -7.0: softer music background
+const AMB_DB := -16.0             # Lowered from -9.0: gentle background ambience
+const SFX_BASE_DB := -3.0         # Headroom protection so SFX don't clip or overpower
 const INTRO_DB_OFFSET := -6.02   # opening music at half volume (half amplitude = -6 dB)
 const SFX_POOL := 14
 const TALK_DB_OFFSET := -6.02     # conversation music at half volume
 ## Where in the mp3 each Mario-based track starts (and loops back to), so the talk music differs from the intro.
 const MUSIC_FROM := {"m_talk": 45.0}
-## Sounds that are not WAVs in DIR.
-const EXTRA := {"m_intro": "res://Mario op sound.mp3", "m_talk": "res://Mario op sound.mp3"}
+## Sounds that are not WAVs in DIR, or remapped to clean, upbeat tracks.
+const EXTRA := {
+	"m_intro": "res://Mario op sound.mp3",
+	"m_talk": "res://Mario op sound.mp3",
+	"m_mountain": "res://assets/audio/m_melaka.wav",
+	"m_heritage": "res://assets/audio/m_sea.wav",
+}
 
 ## Which voice each enemy makes.
 const VOICE := {
@@ -88,7 +94,7 @@ func sfx(nm: String, db := 0.0, pitch := 1.0, jitter := 0.03) -> void:
 		p = pool[next_pool]
 		next_pool = (next_pool + 1) % SFX_POOL
 	p.stream = s
-	p.volume_db = db
+	p.volume_db = SFX_BASE_DB + db
 	p.pitch_scale = pitch * (1.0 + randf_range(-jitter, jitter))
 	p.play()
 

@@ -76,6 +76,7 @@ var throw_latch := false
 var dash_latch := false
 var jump_hold_t := 0.0
 var throw_prev := false
+const SWING_TIME := 0.16    # duration of the paddle attack animation
 var scoop_t := 0.0          # >0 while the paddle swing is active
 var scoop_cd := 0.0
 var scoop_hit := {}         # enemies already hit by this swing
@@ -417,7 +418,7 @@ func _ready() -> void:
 	add_child(audio)
 	profiles = preload("res://scripts/profiles.gd").new()
 	add_child(profiles)
-	show_touch = DisplayServer.is_touchscreen_available()
+	show_touch = (OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")) and DisplayServer.is_touchscreen_available()
 	build_level()
 	reset_player()
 
@@ -1005,8 +1006,19 @@ func open_menu() -> void:
 	touches.clear()
 
 
+func is_level_unlocked(i: int) -> bool:
+	if i < 0 or i >= levels.size():
+		return false
+	if not levels[i].get("open", false):
+		return false
+	if i == 0:
+		return true
+	return profiles != null and profiles.is_cleared(i - 1)
+
+
 func start_level(i: int) -> void:
-	if not levels[i]["open"]:
+	if not is_level_unlocked(i):
+		audio.sfx("bonk")
 		return
 	cur_level = i
 	play_story("pre", i, "play")
@@ -1442,6 +1454,9 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	# every key press is latched the moment it arrives, so a tap shorter than one frame still counts
+	if event is InputEventKey and event.pressed and not event.echo:
+		if not (OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")):
+			show_touch = false
 	if event is InputEventKey and event.pressed and not event.echo and state == "play":
 		var lk: int = event.keycode
 		if settings.matches("jump", lk):
@@ -1501,9 +1516,9 @@ func _input(event: InputEvent) -> void:
 				elif k == KEY_ESCAPE:
 					open_intro()
 			"title":
-				if up:
+				if lf or up:
 					title_sel = (title_sel + TITLE_ITEMS.size() - 1) % TITLE_ITEMS.size()
-				elif dn:
+				elif rt or dn:
 					title_sel = (title_sel + 1) % TITLE_ITEMS.size()
 				elif confirm:
 					title_choose(title_sel)
@@ -1696,7 +1711,7 @@ func update_play(dt: float) -> void:
 
 	var left: bool = settings.down("left") or touch_in(btn_left())
 	var right: bool = settings.down("right") or touch_in(btn_right())
-	var run: bool = settings.down("run") or show_touch
+	var run: bool = settings.down("run") or (show_touch and not Input.is_anything_pressed())
 	var jump_tap := jump_latch
 	var jump_held := jump_down() or jump_latch or jump_hold_t > 0.0
 	if jump_latch:
@@ -1735,9 +1750,9 @@ func update_play(dt: float) -> void:
 	var scoop_held: bool = settings.down("scoop") or scoop_latch or touch_in(btn_scoop())
 	scoop_latch = false
 	if scoop_held and not scoop_prev and scoop_cd <= 0.0:
-		scoop_t = 0.28
-		audio.sfx("swing")
-		scoop_cd = 0.6 if haste_t > 0.0 else 1.0   # slow recharge: the swing is strong but you cannot spam it
+		scoop_t = SWING_TIME
+		audio.sfx("swing", 0.0, 1.15)
+		scoop_cd = 0.5 if haste_t > 0.0 else 0.8   # responsive recharge: strong swing with quick recovery
 		scoop_hit.clear()
 	scoop_prev = scoop_held
 	var throw_held: bool = settings.down("throw") or throw_latch or touch_in(btn_throw())
@@ -1758,6 +1773,9 @@ func update_play(dt: float) -> void:
 		max_speed *= 1.5
 		if randf() < 0.5:
 			burst(p_pos + Vector2(PLAYER_SIZE.x * 0.5, PLAYER_SIZE.y - 4), Color(1, 0.5, 0.15), 1, 60.0)
+	elif run and p_on_floor and absf(p_vel.x) > 240.0:
+		if randf() < 0.25:
+			burst(p_pos + Vector2(PLAYER_SIZE.x * 0.5 - p_face * 10.0, PLAYER_SIZE.y - 2.0), Color(0.9, 0.9, 0.9, 0.5), 1, 30.0)
 	var accel := 2600.0 if p_on_floor else 2100.0
 	if dir == 0:
 		p_vel.x = move_toward(p_vel.x, 0.0, (2600.0 if p_on_floor else 900.0) * dt)
@@ -2078,11 +2096,11 @@ func update_powerups() -> void:
 				roti_ammo = mini(roti_ammo + 5, 9)
 				if not has_throw:
 					has_throw = true
-					popups.append({"pos": pp + Vector2(-70, -60), "text": "ROTI THROW UNLOCKED! PRESS F", "life": 2.4, "col": Color(0.95, 0.8, 0.45)})
+					popups.append({"pos": pp + Vector2(-70, -60), "text": "ROTI THROW UNLOCKED! PRESS %s" % clean_key_name("throw"), "life": 2.4, "col": Color(0.95, 0.8, 0.45)})
 			"dash":
 				if not dash_unlocked:
 					dash_unlocked = true
-					popups.append({"pos": pp + Vector2(-70, -60), "text": "TARIK DASH UNLOCKED! PRESS G", "life": 2.4, "col": Color(1, 0.7, 0.3)})
+					popups.append({"pos": pp + Vector2(-70, -60), "text": "TARIK DASH UNLOCKED! PRESS %s" % clean_key_name("dash"), "life": 2.4, "col": Color(1, 0.7, 0.3)})
 			"wall":
 				wall_t = 5.0
 			"haste":
@@ -2719,13 +2737,28 @@ func tone(list: Array) -> Array:
 
 
 func has_next_level() -> bool:
-	return cur_level + 1 < levels.size() and levels[cur_level + 1]["open"]
+	return cur_level + 1 < levels.size() and is_level_unlocked(cur_level + 1)
 
 
 func action_key_name(action: String) -> String:
 	if settings != null and settings.binds.has(action) and not settings.binds[action].is_empty():
 		return OS.get_keycode_string(settings.binds[action][0])
 	return "?"
+
+
+func clean_key_name(action: String) -> String:
+	var k := action_key_name(action).to_upper()
+	match k:
+		"SPACE": return "SPC"
+		"SHIFT": return "SHFT"
+		"CONTROL": return "CTRL"
+		"ESCAPE": return "ESC"
+		"RETURN", "ENTER": return "ENT"
+		"RIGHT": return "RGT"
+		"LEFT": return "LFT"
+		"UP": return "UP"
+		"DOWN": return "DN"
+		_: return k
 
 
 ## Plain text with a little extra space between letters and a wider gap between words.
@@ -5174,7 +5207,7 @@ func draw_roti_weapons() -> void:
 	for th_r in thrown:
 		draw_roti(th_r["p"], 15.0, th_r["rot"])
 	if scoop_t > 0.0:
-		var k := 1.0 - scoop_t / 0.28
+		var k := 1.0 - scoop_t / SWING_TIME
 		var fx := p_pos.x + PLAYER_SIZE.x * 0.5
 		var cy := p_pos.y + PLAYER_SIZE.y * 0.42
 		var f := float(p_face)
@@ -5720,15 +5753,15 @@ func ui_bar(rc: Rect2, frac: float, fill: Color, segments: int, label := "") -> 
 ## runs over the key circle or the neighbouring pill.
 func ui_chip(right_x: float, y: float, key: String, label: String, ready := true) -> void:
 	var tw := text_w(label, 18)
-	var w := 14.0 + 30.0 + 10.0 + tw + 16.0
+	var kw := maxf(28.0, text_w(key, 16) + 12.0)
+	var w := 12.0 + kw + 10.0 + tw + 16.0
 	var rc := Rect2(right_x - w, y - 18.0, w, 36.0)
 	rbox(rc, Color(0.07, 0.11, 0.22, 0.92), Color("0b1226"), 18, 2)
 	var col := UI_TEAL if ready else Color(0.5, 0.55, 0.62)
-	var c := Vector2(rc.position.x + 14.0 + 15.0, y)
-	draw_circle(c, 15.0, Color("0b1226"))
-	draw_circle(c, 13.5, col)
-	txt_core(key, Vector2(c.x - 15.0, c.y + 7.0), 20, UI_NAVY, HORIZONTAL_ALIGNMENT_CENTER, 30.0, false, false)
-	txt_core(label, Vector2(c.x + 15.0 + 10.0, c.y + 7.0), 18, Color.WHITE if ready else Color(1, 1, 1, 0.45), HORIZONTAL_ALIGNMENT_LEFT, -1.0, false, false)
+	var badge_r := Rect2(rc.position.x + 10.0, y - 13.0, kw, 26.0)
+	rbox(badge_r, col, Color("0b1226"), 13, 2)
+	txt_core(key, Vector2(badge_r.position.x, y + 6.0), 16, UI_NAVY, HORIZONTAL_ALIGNMENT_CENTER, kw, false, false)
+	txt_core(label, Vector2(badge_r.end.x + 10.0, y + 7.0), 18, Color.WHITE if ready else Color(1, 1, 1, 0.45), HORIZONTAL_ALIGNMENT_LEFT, -1.0, false, false)
 
 
 func draw_play_hud() -> void:
@@ -5781,9 +5814,9 @@ func draw_play_hud() -> void:
 	draw_colored_polygon(hex_pts(hc, 35.0), Color("7a3ad0"))
 	draw_polyline(hex_pts(hc, 35.0) + PackedVector2Array([hex_pts(hc, 35.0)[0]]), Color("e8d0ff"), 3.0)
 	txt_sp("%d" % (cur_level + 1), Vector2(hc.x - 20.0, hc.y + 12.0), 34, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 40.0, false)
-	ui_chip(1268.0, 216.0, action_key_name("scoop"), "SWING" if scoop_cd <= 0.0 else "...", scoop_cd <= 0.0)
-	ui_chip(1268.0, 128.0, action_key_name("throw"), ("ROTI x%d" % roti_ammo) if has_throw else "LOCKED", has_throw and roti_ammo > 0)
-	ui_chip(1268.0, 172.0, action_key_name("dash"), "DASH" if dash_unlocked else "LOCKED", dash_unlocked and dash_cd <= 0.0)
+	ui_chip(1268.0, 128.0, clean_key_name("throw"), ("ROTI x%d" % roti_ammo) if has_throw else "LOCKED", has_throw and roti_ammo > 0)
+	ui_chip(1268.0, 172.0, clean_key_name("dash"), "DASH" if dash_unlocked else "LOCKED", dash_unlocked and dash_cd <= 0.0)
+	ui_chip(1268.0, 216.0, clean_key_name("scoop"), "SWING" if scoop_cd <= 0.0 else "...", scoop_cd <= 0.0)
 
 	# active effects under the bar as round timers
 	var ex := 30.0
@@ -5869,7 +5902,7 @@ func draw_hud() -> void:
 			draw_rect(Rect2(0, 600 + k * 15, SCREEN_W, 15), Color(0.05, 0.08, 0.16, 0.12 * (k + 1) * 0.8))
 		for i in TITLE_ITEMS.size():
 			draw_button(title_rect(i), TITLE_ITEMS[i], i == title_sel, pulse)
-		txt("Profile: %s     UP / DOWN: choose    ENTER / CLICK: select    ESC: change profile" % profiles.player_name().to_upper(), Vector2(0, 694), 18, Color(1, 1, 1, 0.85 + pulse * 0.15), HORIZONTAL_ALIGNMENT_CENTER, SCREEN_W)
+		txt("Profile: %s     LEFT / RIGHT: choose    ENTER / CLICK: select    ESC: change profile" % profiles.player_name().to_upper(), Vector2(0, 694), 18, Color(1, 1, 1, 0.85 + pulse * 0.15), HORIZONTAL_ALIGNMENT_CENTER, SCREEN_W)
 	elif state == "settings":
 		draw_settings()
 	elif state == "pause":
@@ -5886,7 +5919,7 @@ func draw_hud() -> void:
 		for i in range(first, mini(first + PER_PAGE, levels.size())):
 			var r := card_rect(i)
 			var lv: Dictionary = levels[i]
-			var open: bool = lv["open"]
+			var open: bool = is_level_unlocked(i)
 			var sel := i == menu_sel
 			var pop := 1.0 + (0.04 * (0.5 + 0.5 * sin(t * 6.0)) if sel else 0.0)
 			var rr := Rect2(r.get_center() - r.size * pop * 0.5, r.size * pop)

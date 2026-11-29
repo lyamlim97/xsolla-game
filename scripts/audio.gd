@@ -66,7 +66,7 @@ func get_stream(nm: String, looped := false) -> AudioStream:
 		var w := (s as AudioStreamWAV).duplicate() as AudioStreamWAV
 		w.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		w.loop_begin = 0
-		w.loop_end = w.data.size() / 2   # 16-bit mono: 2 bytes per sample
+		w.loop_end = int(round(w.get_length() * w.mix_rate))
 		s = w
 	cache[key] = s
 	return s

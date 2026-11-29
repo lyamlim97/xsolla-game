@@ -49,7 +49,7 @@ func reset_keys(write := true) -> void:
 ## True while any key bound to the action is held.
 func down(action: String) -> bool:
 	for k: int in binds[action]:
-		if Input.is_key_pressed(k):
+		if Input.is_key_pressed(k) or Input.is_physical_key_pressed(k):
 			return true
 	return false
 

@@ -8,47 +8,20 @@ const H := 15                # level height in tiles
 const SCREEN_W := 1280.0
 const GROUND_Y := 13         # first ground row
 const GRAVITY := 1900.0
-<<<<<<< HEAD
 const FLAG_X := 230
 const LEVEL_TIME := 150.0   # 2 min 30 s per level
-=======
->>>>>>> 0fcb284f9302396e56a8d845caea2602a4a897d3
 
 const PLAYER_SIZE := Vector2(56, 104)
 const PLAYER_SCALE := 1.95
 const ENEMY_SIZE := Vector2(80, 72)
 const ENEMY_SCALE := 2.0     # enemy art is drawn at 40x36, then scaled up to the hitbox
 
-<<<<<<< HEAD
 # boss arena: one full flat screen at the end of the road
 const BOSS_SIZE := Vector2(180, 180)
 const BOSS_HP := 3
 const ARENA_L := float(W) * T - SCREEN_W   # the boss room is one full screen wide, so there is space to dodge
 const BOSS_TRIGGER_X := ARENA_L + 1.0 * T
-=======
-# boss arena: flat ground after the stairs
->>>>>>> 0fcb284f9302396e56a8d845caea2602a4a897d3
 
-var flag_x := 150            # goal portal column (set per level in build_level)
-var boss_hp := 3
-var arena_l := 144.0 * T
-var boss_trigger_x := 146.0 * T
-var boss_spawn_x := 7400.0
-var checkpoint_cols: Array = []   # tile columns of the checkpoints (first one unlocks dash)
-var theme: Dictionary = {}   # visual theme of the current level (see levels.gd)
-var boss_name := "RAJA DURIAN"
-var boss_style := "durian"
-var boss_body := Color("b5c24a")
-var boss_spike := Color("5f7d27")
-var boss_size := Vector2(96, 96)
-var boss_speed := 1.0
-var boss_cd := 1.9           # seconds between attacks (shrinks as the boss is hurt)
-var boss_stun := 1.3
-var boss_attacks: Array = ["leap", "bolt"]
-var boss_special := ""       # signature skill: durian_rain | fire_pillars | stampede | barrage
-var boss_hazards: Array = [] # telegraphed hazards: {kind, skin, x, y, t, tele, fired}
-var enemy_speed := 1.0
-var level_time := 300.0
 var grid := {}               # Vector2i -> String tile type
 var bumps := {}              # Vector2i -> remaining bump anim time
 var coins: Array = []        # Vector2 positions (each one is a piece of food)
@@ -64,15 +37,8 @@ var state := "intro"         # intro, profiles, name, title, menu, settings, hel
 # level select
 const PER_PAGE := 4
 const COLS := 2
-<<<<<<< HEAD
 const LEVEL_COUNT := 6      # one per region (2 menu pages)
 var levels: Array = []
-=======
-const LEVEL_COUNT := 16     # 4 pages x 4 levels
-var levels: Array = []
-var unlocked := 0            # highest level index the player may start (saved to user://progress.cfg)
-const SAVE_PATH := "user://progress.cfg"
->>>>>>> 0fcb284f9302396e56a8d845caea2602a4a897d3
 var menu_sel := 0
 var cur_level := 0
 var t := 0.0
@@ -436,7 +402,6 @@ var drown_t := 0.0        # a run is in progress and its result is not saved yet
 
 
 func _ready() -> void:
-<<<<<<< HEAD
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC   # big hi-res sprites shrink smoothly
 	Input.use_accumulated_input = false   # deliver every input event, none are merged between frames
 	for i in LEVEL_COUNT:
@@ -454,14 +419,6 @@ func _ready() -> void:
 	profiles = preload("res://scripts/profiles.gd").new()
 	add_child(profiles)
 	show_touch = (OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")) and DisplayServer.is_touchscreen_available()
-=======
-	levels = preload("res://scripts/levels.gd").all()
-	font = ThemeDB.fallback_font
-	settings = preload("res://scripts/settings.gd").new()
-	add_child(settings)
-	show_touch = DisplayServer.is_touchscreen_available()
-	load_progress()
->>>>>>> 0fcb284f9302396e56a8d845caea2602a4a897d3
 	build_level()
 	reset_player()
 
@@ -483,7 +440,6 @@ func build_level() -> void:
 	grid.clear()
 	coins.clear()
 	enemies.clear()
-<<<<<<< HEAD
 	sky_drops.clear()
 	sky_cd = 2.5
 	powerups.clear()
@@ -664,75 +620,6 @@ func build_level() -> void:
 		fx += 12 + rng.randi() % 6
 	fill_empty_road(rng)
 	sanitize_level()
-=======
-	var L: Dictionary = levels[cur_level]["layout"]
-	flag_x = int(L["flag_x"])
-	var gaps: Array = L["gaps"]
-	for x in W:
-		if x in gaps:
-			continue
-		set_t(x, GROUND_Y, "G")
-		set_t(x, GROUND_Y + 1, "D")
-
-	# floating block rows
-	for r in L["rows"]:
-		block_row(int(r[0]), int(r[1]), str(r[2]))
-
-	# conduits (pipes)
-	for pp in L["pipes"]:
-		pipe(int(pp[0]), int(pp[1]))
-
-	# stairs: one column per height
-	for st in L["stairs"]:
-		var heights: Array = st[1]
-		for i in heights.size():
-			for j in int(heights[i]):
-				set_t(int(st[0]) + i, GROUND_Y - 1 - j, "S")
-
-	# coins: arcs over gaps and lines above blocks
-	for arc_def in L["coin_arcs"]:
-		var g := int(arc_def[0])
-		var span := int(arc_def[1])
-		for k in span:
-			var cx: float = (g + k + 0.5) * T
-			var arc := sin(float(k + 1) / float(span + 1) * PI)
-			coins.append(Vector2(cx, (GROUND_Y - 2.0) * T - arc * 90.0))
-	for ln in L["coin_lines"]:
-		for x in range(int(ln[0]), int(ln[1])):
-			coins.append(Vector2((x + 0.5) * T, float(ln[2]) * T))
-
-	# power-ups hidden in some ? blocks
-	powerups.clear()
-	power_blocks = {}
-	for pb in L["power_blocks"]:
-		power_blocks[Vector2i(int(pb[0]), int(pb[1]))] = str(pb[2])
-
-	# enemies: walking drones, rolling wheel robots, flying bots
-	for kind in L["enemies"]:
-		for ex in L["enemies"][kind]:
-			add_enemy(int(ex), str(kind))
-
-	checkpoint_cols = L["checkpoints"]
-	var bd: Dictionary = L["boss"]
-	arena_l = float(bd["arena_l"]) * T
-	boss_trigger_x = float(bd["trigger"]) * T
-	boss_hp = int(bd["hp"])
-	boss_spawn_x = float(bd["spawn_px"])
-	boss_name = str(bd["name"])
-	boss_style = str(bd["style"])
-	boss_body = Color(str(bd["body"]))
-	boss_spike = Color(str(bd["spike"]))
-	var bs: Array = bd.get("size", [96, 96])
-	boss_size = Vector2(float(bs[0]), float(bs[1]))
-	boss_speed = float(bd.get("speed", 1.0))
-	boss_cd = float(bd.get("cd", 1.9))
-	boss_stun = float(bd.get("stun", 1.3))
-	boss_attacks = bd.get("attacks", ["leap", "bolt"])
-	boss_special = str(bd.get("special", ""))
-	enemy_speed = float(levels[cur_level].get("enemy_speed", 1.0))
-	level_time = float(levels[cur_level].get("time", 300.0))
-	theme = levels[cur_level]["theme"]
->>>>>>> 0fcb284f9302396e56a8d845caea2602a4a897d3
 	assign_foods()
 	reset_boss()
 	powerups.append({"p": Vector2(5 * T + 6, GROUND_Y * T - 46), "type": "roti"})
@@ -1114,18 +1001,11 @@ func menu_move(dx: int, dy: int) -> void:
 
 
 func open_menu() -> void:
-<<<<<<< HEAD
 	finish_run()
-=======
-	menu_sel = mini(unlocked, levels.size() - 1)
-	while menu_sel > 0 and not levels[menu_sel]["open"]:
-		menu_sel -= 1
->>>>>>> 0fcb284f9302396e56a8d845caea2602a4a897d3
 	state = "menu"
 	touches.clear()
 
 
-<<<<<<< HEAD
 func is_level_unlocked(i: int) -> bool:
 	if i < 0 or i >= levels.size():
 		return false
@@ -1139,45 +1019,6 @@ func is_level_unlocked(i: int) -> bool:
 func start_level(i: int) -> void:
 	if not is_level_unlocked(i):
 		audio.sfx("bonk")
-=======
-## A level can be started if it is built and reached (or "Unlock all levels" is ticked in settings).
-func level_playable(i: int) -> bool:
-	return levels[i]["open"] and (i <= unlocked or settings.unlock_all)
-
-
-func load_progress() -> void:
-	var cfg := ConfigFile.new()
-	if cfg.load(SAVE_PATH) == OK:
-		unlocked = clampi(int(cfg.get_value("progress", "unlocked", 0)), 0, levels.size() - 1)
-
-
-func save_progress() -> void:
-	var cfg := ConfigFile.new()
-	cfg.set_value("progress", "unlocked", unlocked)
-	cfg.save(SAVE_PATH)
-
-
-## Beating a level opens the next one.
-func unlock_next() -> void:
-	if cur_level + 1 < levels.size() and cur_level + 1 > unlocked:
-		unlocked = cur_level + 1
-		save_progress()
-
-
-func has_next_level() -> bool:
-	return cur_level + 1 < levels.size() and level_playable(cur_level + 1)
-
-
-## Win screen: ENTER / tap goes on to the next level, or replays the last one.
-func advance_from_win() -> void:
-	if has_next_level():
-		cur_level += 1
-	new_game()
-
-
-func start_level(i: int) -> void:
-	if not level_playable(i):
->>>>>>> 0fcb284f9302396e56a8d845caea2602a4a897d3
 		return
 	cur_level = i
 	play_story("pre", i, "play")
@@ -1272,7 +1113,6 @@ func new_game() -> void:
 	particles.clear()
 	popups.clear()
 	build_level()
-	time_left = level_time
 	reset_player()
 	state = "play"
 
@@ -1635,21 +1475,7 @@ func _input(event: InputEvent) -> void:
 		touch_seen = true
 		if event.pressed:
 			touches[event.index] = event.position
-<<<<<<< HEAD
 			click(event.position)
-=======
-			if state == "title":
-				open_menu()
-			elif state == "menu":
-				menu_click(event.position)
-			elif state == "cutscene":
-				cut_t = CUT_ZOOM + CUT_BODY
-				state = "win"
-			elif state == "win":
-				advance_from_win()
-			elif state == "over":
-				new_game()
->>>>>>> 0fcb284f9302396e56a8d845caea2602a4a897d3
 		else:
 			touches.erase(event.index)
 		return
@@ -1662,7 +1488,6 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		var k: int = event.keycode
 		var confirm := k == KEY_ENTER or k == KEY_SPACE or k == KEY_KP_ENTER
-<<<<<<< HEAD
 		var up := k == KEY_UP or k == KEY_W
 		var dn := k == KEY_DOWN or k == KEY_S
 		var lf := k == KEY_LEFT or k == KEY_A
@@ -1779,43 +1604,6 @@ func _input(event: InputEvent) -> void:
 						win_choose(win_sel)
 					else:
 						new_game()
-=======
-		if k == KEY_ESCAPE:
-			if state == "title":
-				get_tree().quit()
-			elif state == "menu":
-				state = "title"
-			else:
-				open_menu()
-		elif state == "title" and confirm:
-			open_menu()
-		elif state == "menu":
-			if k == KEY_LEFT or k == KEY_A:
-				menu_move(-1, 0)
-			elif k == KEY_RIGHT or k == KEY_D:
-				menu_move(1, 0)
-			elif k == KEY_UP or k == KEY_W:
-				menu_move(0, -1)
-			elif k == KEY_DOWN or k == KEY_S:
-				menu_move(0, 1)
-			elif k == KEY_PAGEUP:
-				change_page(-1)
-			elif k == KEY_PAGEDOWN:
-				change_page(1)
-			elif confirm:
-				start_level(menu_sel)
-		elif state == "cutscene" and confirm:
-			cut_t = CUT_ZOOM + CUT_BODY
-			state = "win"
-		elif state == "over" or state == "win":
-			if k == KEY_M:
-				open_menu()
-			elif confirm:
-				if state == "win":
-					advance_from_win()
-				else:
-					new_game()
->>>>>>> 0fcb284f9302396e56a8d845caea2602a4a897d3
 
 
 func _process(delta: float) -> void:
@@ -1918,11 +1706,7 @@ func update_play(dt: float) -> void:
 	time_left -= dt
 	if time_left <= 0.0:
 		kill_player(true)
-<<<<<<< HEAD
 		time_left = LEVEL_TIME
-=======
-		time_left = level_time
->>>>>>> 0fcb284f9302396e56a8d845caea2602a4a897d3
 		return
 
 	var left: bool = settings.down("left") or touch_in(btn_left())
@@ -2131,7 +1915,6 @@ func update_play(dt: float) -> void:
 	elif not p_on_floor:
 		p_anim = 1.5
 
-<<<<<<< HEAD
 	# checkpoint
 	if p_pos.x > 120 * T and checkpoint.x < 120 * T:
 		checkpoint = Vector2(121 * T, GROUND_Y * T - PLAYER_SIZE.y - 1.0)
@@ -2139,19 +1922,6 @@ func update_play(dt: float) -> void:
 		audio.sfx("checkpoint")
 		set_expr("happy", 1.0)
 		burst(Vector2(121 * T, GROUND_Y * T - 20.0), Color(1, 0.85, 0.4), 18, 260.0)
-=======
-	# checkpoints (the first one also unlocks the dash)
-	for ci in checkpoint_cols.size():
-		var cc: int = checkpoint_cols[ci]
-		if p_pos.x > cc * T and checkpoint.x < cc * T:
-			checkpoint = Vector2((cc + 1) * T, (GROUND_Y - 1) * T - 4)
-			popups.append({"pos": p_pos + Vector2(0, -50), "text": "CHECKPOINT!", "life": 1.4, "col": Color(0.6, 1, 0.5)})
-			if ci == 0:
-				set_expr("happy", 1.0)
-				if not dash_unlocked:
-					dash_unlocked = true
-					popups.append({"pos": p_pos + Vector2(-30, -85), "text": "TARIK DASH UNLOCKED! (C / button)", "life": 2.8, "col": Color(1, 0.7, 0.3)})
->>>>>>> 0fcb284f9302396e56a8d845caea2602a4a897d3
 
 	# hazard: falling into a road hole / tar / clay / river / sea is deadly
 	var hcol := floori((p_pos.x + PLAYER_SIZE.x * 0.5) / T)
@@ -2192,12 +1962,11 @@ func update_play(dt: float) -> void:
 	update_boss(dt)
 
 	# goal (only open once the boss is beaten)
-	if p_pos.x > flag_x * T and state == "play" and boss["done"]:
+	if p_pos.x > FLAG_X * T and state == "play" and boss["done"]:
 		var bonus := int(time_left) * 10
 		score += 1000 + bonus
 		popups.append({"pos": p_pos + Vector2(0, -60), "text": "+%d" % (1000 + bonus), "life": 2.0, "col": Color(1, 0.85, 0.2)})
 		state = "cutscene"
-		unlock_next()
 		cut_t = 0.0
 		p_vel = Vector2.ZERO
 		touches.clear()
@@ -2402,20 +2171,14 @@ func update_enemies(dt: float) -> void:
 				audio.sfx_at(vn, absf(ep.x - p_pos.x), 800.0, -4.0 if e["type"] != "guard" else 0.0)
 		if e["type"] == "flyer":
 			# flying bot: hovers back and forth, ignores terrain
-<<<<<<< HEAD
 			var fnx: float = ep.x + e["dir"] * 90.0 * dt
 			var fny: float = e["oy"] + sin(t * 2.5 + e["ox"] * 0.01) * 30.0
 			if absf(fnx - e["ox"]) > 160.0 or not area_clear(Rect2(fnx, fny, esz.x, esz.y)):
-=======
-			ep.x += e["dir"] * 90.0 * enemy_speed * dt
-			if absf(ep.x - e["ox"]) > 160.0:
->>>>>>> 0fcb284f9302396e56a8d845caea2602a4a897d3
 				e["dir"] = -e["dir"]
 				fnx = ep.x
 			e["p"] = Vector2(fnx, fny)
 		else:
 			# walking drone (slow) / rolling wheel robot (fast)
-<<<<<<< HEAD
 			var spd := 150.0 if e["type"] == "roller" else 70.0
 			if e["type"] == "barrel":
 				spd = 185.0
@@ -2427,9 +2190,6 @@ func update_enemies(dt: float) -> void:
 					e["vy"] = -640.0
 			if e.get("minion", false):
 				spd = 230.0
-=======
-			var spd := (150.0 if e["type"] == "roller" else 70.0) * enemy_speed
->>>>>>> 0fcb284f9302396e56a8d845caea2602a4a897d3
 			var vy: float = e["vy"] + GRAVITY * dt
 			if e["vy"] == 0.0:
 				# standing on the ground: never walk off an edge. Look one stride ahead of the leading foot.
@@ -2487,49 +2247,34 @@ func update_enemies(dt: float) -> void:
 
 func reset_boss() -> void:
 	boss = {
-<<<<<<< HEAD
 		"p": Vector2(W * T - 6.0 * T - BOSS_SIZE.x, GROUND_Y * T - BOSS_SIZE.y),
 		"vy": 0.0, "jvx": 0.0, "on_floor": true,
 		"hp": int(th()["boss_hp"]), "max": int(th()["boss_hp"]), "hurt_cd": 0.0, "active": false, "stun": 0.0,
 		"dir": -1, "cd": 1.5, "dying": 0.0, "done": false,
 		"kind": str(th()["boss"]), "ai": str(th()["ai"]), "wind": 0.0, "charging": false,
-=======
-		"p": Vector2(boss_spawn_x, GROUND_Y * T - boss_size.y),
-		"vy": 0.0, "jvx": 0.0, "on_floor": true,
-		"hp": boss_hp, "active": false, "stun": 0.0,
-		"dir": -1, "cd": 1.5, "dying": 0.0, "done": false,
-		"tele": 0.0, "rush": false, "salvo": 0, "salvo_t": 0.0,
-		"chain": 0, "pending": false, "rage_seen": 0,
->>>>>>> 0fcb284f9302396e56a8d845caea2602a4a897d3
 	}
 	boss_shots.clear()
-	boss_hazards.clear()
 
 
 func update_boss(dt: float) -> void:
 	if boss["done"] or state != "play":
 		return
 	if not boss["active"]:
-		if p_pos.x > boss_trigger_x:
+		if p_pos.x > BOSS_TRIGGER_X:
 			boss["active"] = true
-<<<<<<< HEAD
 			audio.sfx("boss_appear")
 			audio.sfx("b_%d" % clampi(cur_level, 0, 5), 0.0, 1.0, 0.0)
 			popups.append({"pos": Vector2(p_pos.x - 80, 200), "text": ("BIG BOSS: %s" % th()["boss_name"]) if cur_level >= 5 else ("%s  (%d/5)" % [th()["boss_name"], cur_level + 1]), "life": 2.6, "col": Color(1, 0.4, 0.5)})
 			powerups.append({"p": Vector2(ARENA_L + 260.0, (GROUND_Y - 2) * T), "type": "roti"})
-=======
-			popups.append({"pos": Vector2(p_pos.x - 80, 200), "text": "BOSS: " + boss_name, "life": 2.2, "col": Color(1, 0.4, 0.5)})
->>>>>>> 0fcb284f9302396e56a8d845caea2602a4a897d3
 		return
 
 	# energy barrier keeps the player in the arena
-	p_pos.x = clampf(p_pos.x, arena_l, W * T - PLAYER_SIZE.x)
+	p_pos.x = clampf(p_pos.x, ARENA_L, W * T - PLAYER_SIZE.x)
 
 	var bp: Vector2 = boss["p"]
 	if boss["dying"] > 0.0:
 		boss["dying"] -= dt
-		boss_hazards.clear()
-		burst(bp + Vector2(randf() * boss_size.x, randf() * boss_size.y), Color(1, 0.6, 0.2), 3, 260.0)
+		burst(bp + Vector2(randf() * BOSS_SIZE.x, randf() * BOSS_SIZE.y), Color(1, 0.6, 0.2), 3, 260.0)
 		if boss["dying"] <= 0.0:
 			boss["done"] = true
 			for me in enemies:
@@ -2537,22 +2282,12 @@ func update_boss(dt: float) -> void:
 					me["alive"] = false
 					me["squash"] = 0.0
 			score += 5000
-			burst(bp + boss_size * 0.5, Color(1, 0.9, 0.3), 60, 420.0)
+			burst(bp + BOSS_SIZE * 0.5, Color(1, 0.9, 0.3), 60, 420.0)
 			popups.append({"pos": bp + Vector2(0, -20), "text": "BOSS DEFEATED! +5000", "life": 2.5, "col": Color(1, 1, 0.3)})
 		return
 
-<<<<<<< HEAD
 	var rage: int = clampi(int(3.0 * float(boss["max"] - boss["hp"]) / float(boss["max"])), 0, 2)   # boss gets nastier as it is hurt
 	boss["hurt_cd"] = maxf(0.0, float(boss["hurt_cd"]) - dt)
-=======
-	# 3 phases by share of HP lost, so any boss HP works (rage 0..2)
-	var rage: int = clampi(int(float(boss_hp - int(boss["hp"])) / float(boss_hp) * 3.0), 0, 2)
-	if rage > int(boss["rage_seen"]):
-		boss["rage_seen"] = rage
-		boss["pending"] = boss_special != ""   # use the signature skill next
-	if update_hazards(dt):
-		return
->>>>>>> 0fcb284f9302396e56a8d845caea2602a4a897d3
 	boss["stun"] = maxf(0.0, boss["stun"] - dt)
 	boss["cd"] -= dt
 	if cur_level >= 5:
@@ -2561,25 +2296,13 @@ func update_boss(dt: float) -> void:
 			boss["minion_cd"] = 8.0 - rage * 1.5
 			summon_minions(rage)
 	var stunned: bool = boss["stun"] > 0.0
-	var to_player := signf((p_pos.x + PLAYER_SIZE.x * 0.5) - (bp.x + boss_size.x * 0.5))
+	var to_player := signf((p_pos.x + PLAYER_SIZE.x * 0.5) - (bp.x + BOSS_SIZE.x * 0.5))
 
 	var vx := 0.0
-	if stunned:
-		boss["rush"] = false
-		boss["tele"] = 0.0
-		boss["salvo"] = 0
-		boss["chain"] = 0
-	else:
-		if boss["rush"]:
-			vx = boss["dir"] * (520.0 + rage * 60.0) * boss_speed
-		elif boss["tele"] > 0.0:
-			boss["tele"] -= dt
-			if boss["tele"] <= 0.0:
-				boss["rush"] = true
-		elif boss["on_floor"]:
+	if not stunned:
+		if boss["on_floor"]:
 			if to_player != 0.0:
 				boss["dir"] = int(to_player)
-<<<<<<< HEAD
 			vx = boss["dir"] * (45.0 + rage * 20.0)
 			if boss["ai"] == "charge":
 				# charger: lobs jelly in arcs, or winds up and CHARGES across the arena
@@ -2607,29 +2330,13 @@ func update_boss(dt: float) -> void:
 				else:
 					boss_shoot(rage)
 				boss["cd"] = 2.8 - rage * 0.3
-=======
-			vx = boss["dir"] * (60.0 + rage * 35.0) * boss_speed
-			if boss["cd"] <= 0.0:
-				var pick := str(boss_attacks.pick_random())
-				if boss_special != "" and (boss["pending"] or (rage >= 1 and randf() < 0.35)):
-					pick = boss_special
-					boss["pending"] = false
-				boss_attack(pick, rage)
-				boss["cd"] = maxf(0.6, boss_cd - rage * 0.35)
->>>>>>> 0fcb284f9302396e56a8d845caea2602a4a897d3
 		else:
 			vx = boss["jvx"]
-		if boss["salvo"] > 0:
-			boss["salvo_t"] -= dt
-			if boss["salvo_t"] <= 0.0:
-				boss_shoot("bolt", rage)
-				boss["salvo"] -= 1
-				boss["salvo_t"] = 0.28
 
 	var vy: float = boss["vy"] + GRAVITY * dt
-	var res := move_box(bp, boss_size, Vector2(vx, vy), dt)
+	var res := move_box(bp, BOSS_SIZE, Vector2(vx, vy), dt)
 	bp = res["p"]
-	bp.x = clampf(bp.x, arena_l, W * T - boss_size.x)
+	bp.x = clampf(bp.x, ARENA_L, W * T - BOSS_SIZE.x)
 	boss["p"] = bp
 	if boss["charging"] and (res["wall"] or bp.x <= ARENA_L + 1.0 or bp.x >= W * T - BOSS_SIZE.x - 1.0):
 		boss["charging"] = false
@@ -2641,22 +2348,7 @@ func update_boss(dt: float) -> void:
 	boss["on_floor"] = res["floor"]
 	boss["vy"] = 0.0 if res["floor"] else res["v"].y
 	if landed:
-		burst(bp + Vector2(boss_size.x * 0.5, boss_size.y), Color(1, 0.8, 1), 14, 220.0)
-	var at_wall: bool = (boss["dir"] < 0 and bp.x <= arena_l + 1.0) or (boss["dir"] > 0 and bp.x >= W * T - boss_size.x - 1.0)
-	if boss["rush"] and (res["wall"] or at_wall):
-		boss["rush"] = false
-		burst(bp + Vector2(boss_size.x * (0.0 if boss["dir"] < 0 else 1.0), boss_size.y * 0.5), Color(1, 0.8, 0.4), 22, 320.0)
-		if boss_special == "stampede":
-			var rxs := hazard_xs(3, 130.0)
-			for k in 3:
-				spawn_hazard("drop", rxs[k], 0.7 + k * 0.12, "rock")
-		if boss["chain"] > 0:
-			boss["chain"] -= 1
-			boss["dir"] = -boss["dir"]
-			boss["tele"] = 0.35        # turn around and charge again
-		else:
-			boss["stun"] = boss_stun * 1.8
-			boss["cd"] = boss_cd
+		burst(bp + Vector2(BOSS_SIZE.x * 0.5, BOSS_SIZE.y), Color(1, 0.8, 1), 14, 220.0)
 
 	# plasma bolts
 	for i in range(boss_shots.size() - 1, -1, -1):
@@ -2664,15 +2356,7 @@ func update_boss(dt: float) -> void:
 		if b.has("g"):
 			b["v"].y += float(b["g"]) * dt
 		b["p"] += b["v"] * dt
-<<<<<<< HEAD
 		if b["p"].x < ARENA_L - 20.0 or b["p"].x > W * T + 20.0 or b["p"].y > GROUND_Y * T:
-=======
-		b["v"].y += float(b.get("g", 0.0)) * dt
-		if b["p"].x < arena_l - 20.0 or b["p"].x > W * T + 20.0:
-			boss_shots.remove_at(i)
-		elif b.has("g") and b["p"].y > GROUND_Y * T - 8.0:
-			burst(b["p"], boss_spike, 10, 200.0)
->>>>>>> 0fcb284f9302396e56a8d845caea2602a4a897d3
 			boss_shots.remove_at(i)
 		elif wall_t > 0.0 and wall_rect().intersects(Rect2(b["p"] - Vector2(10, 10), Vector2(20, 20))):
 			boss_shots.remove_at(i)
@@ -2683,7 +2367,7 @@ func update_boss(dt: float) -> void:
 			return
 
 	# touching the boss: stomp (or dash) it, otherwise it hurts. A stunned boss is harmless.
-	if Rect2(p_pos, PLAYER_SIZE).intersects(Rect2(bp, boss_size)):
+	if Rect2(p_pos, PLAYER_SIZE).intersects(Rect2(bp, BOSS_SIZE)):
 		var feet := p_pos.y + PLAYER_SIZE.y
 		if stunned:
 			pass   # a dazed boss is harmless
@@ -2696,7 +2380,6 @@ func update_boss(dt: float) -> void:
 			kill_player()
 
 
-<<<<<<< HEAD
 func boss_lob(rage: int) -> void:
 	audio.sfx("boss_shot")
 	var bp: Vector2 = boss["p"]
@@ -2744,139 +2427,12 @@ func boss_shoot(rage: int) -> void:
 	boss_shots.append({
 		"p": Vector2(bp.x + BOSS_SIZE.x * 0.5 + d * 60.0, GROUND_Y * T - 26.0),
 		"v": Vector2(d * (220.0 + rage * 40.0), 0.0),
-=======
-func boss_attack(kind: String, rage: int) -> void:
-	match kind:
-		"leap":
-			boss["vy"] = -950.0
-			boss["jvx"] = boss["dir"] * (200.0 + rage * 60.0) * boss_speed
-			boss["on_floor"] = false
-		"bolt", "lob":
-			boss_shoot(kind, rage)
-		"triple":
-			boss["salvo"] = 3
-			boss["salvo_t"] = 0.0
-		"charge":
-			boss["tele"] = maxf(0.35, 0.7 - rage * 0.12)   # warning shake, then the rush
-		"stampede":
-			boss["chain"] = 1 + rage                        # extra charges, turning at each wall
-			boss["tele"] = maxf(0.35, 0.7 - rage * 0.12)
-			skill_popup("STAMPEDE!")
-		"durian_rain":
-			var dxs := hazard_xs(3 + rage, 120.0)
-			for k in dxs.size():
-				spawn_hazard("drop", dxs[k], 0.9 + k * 0.1, "durian")
-			skill_popup("DURIAN RAIN!")
-		"fire_pillars":
-			var pxs := hazard_xs(3 + rage, 140.0)
-			for k in pxs.size():
-				spawn_hazard("pillar", pxs[k], 0.8 + k * 0.15, "fire")
-			skill_popup("FURNACE PILLARS!")
-		"barrage":
-			var bxs := hazard_xs(3 + mini(rage, 1), 190.0)
-			for k in bxs.size():
-				spawn_hazard("blast", bxs[k], 0.8 + k * 0.3, "shell")
-			skill_popup("MORTAR BARRAGE!")
-
-
-func skill_popup(text: String) -> void:
-	var bp: Vector2 = boss["p"]
-	popups.append({"pos": bp + Vector2(-20, -60), "text": text, "life": 1.6, "col": Color(1, 0.55, 0.25)})
-
-
-## Hazard columns for a skill: one aimed at the player, the others alternating left/right of it.
-## `spacing` must leave a gap wider than the player between neighbouring hazards.
-func hazard_xs(count: int, spacing: float) -> Array:
-	var offs: Array = [0.0]
-	var step := 1
-	while offs.size() < count:
-		offs.append(-float(step) * spacing)
-		if offs.size() < count:
-			offs.append(float(step) * spacing)
-		step += 1
-	var lo := 0.0
-	var hi := 0.0
-	for o in offs:
-		lo = minf(lo, float(o))
-		hi = maxf(hi, float(o))
-	var px := p_pos.x + PLAYER_SIZE.x * 0.5
-	var shift := 0.0
-	if px + lo < arena_l + 50.0:
-		shift = arena_l + 50.0 - (px + lo)
-	elif px + hi > W * T - 50.0:
-		shift = W * T - 50.0 - (px + hi)
-	var xs: Array = []
-	for o in offs:
-		xs.append(px + float(o) + shift)
-	return xs
-
-
-func spawn_hazard(kind: String, x: float, tele: float, skin: String) -> void:
-	boss_hazards.append({"kind": kind, "skin": skin, "x": x,
-		"y": -40.0, "t": 0.0, "tele": tele, "fired": false})
-
-
-## Advances telegraphed hazards. Returns true if one hit the player.
-func update_hazards(dt: float) -> bool:
-	var gy := GROUND_Y * T
-	var pr := Rect2(p_pos, PLAYER_SIZE)
-	for i in range(boss_hazards.size() - 1, -1, -1):
-		var h: Dictionary = boss_hazards[i]
-		h["t"] += dt
-		if h["t"] < h["tele"]:
-			continue
-		var x: float = h["x"]
-		var hit := false
-		match h["kind"]:
-			"drop":
-				h["y"] += 950.0 * dt
-				if h["y"] >= gy - 14.0:
-					burst(Vector2(x, gy - 10.0), boss_spike, 10, 220.0)
-					boss_hazards.remove_at(i)
-					continue
-				hit = pr.intersects(Rect2(x - 14.0, h["y"] - 14.0, 28.0, 28.0))
-			"pillar":
-				if not h["fired"]:
-					h["fired"] = true
-					burst(Vector2(x, gy - 10.0), Color(1, 0.6, 0.2), 14, 260.0)
-				if h["t"] > h["tele"] + 0.9:
-					boss_hazards.remove_at(i)
-					continue
-				hit = pr.intersects(Rect2(x - 22.0, gy - 230.0, 44.0, 230.0))
-			"blast":
-				if not h["fired"]:
-					h["fired"] = true
-					burst(Vector2(x, gy - 30.0), Color(1, 0.6, 0.15), 26, 380.0)
-				if h["t"] > h["tele"] + 0.4:
-					boss_hazards.remove_at(i)
-					continue
-				hit = pr.intersects(Rect2(x - 55.0, gy - 100.0, 110.0, 100.0))
-		if hit:
-			kill_player()
-			return true
-	return false
-
-
-func boss_shoot(kind: String, rage: int) -> void:
-	var bp: Vector2 = boss["p"]
-	var d: int = boss["dir"]
-	if kind == "lob":
-		# arcing shot aimed at where the player stands now (lands ~1.1 s later)
-		var top := Vector2(bp.x + boss_size.x * 0.5 + d * 30.0, bp.y)
-		var dx := (p_pos.x + PLAYER_SIZE.x * 0.5) - top.x
-		boss_shots.append({"p": top, "v": Vector2(clampf(dx / 1.1, -420.0, 420.0), -620.0), "g": 1100.0})
-		return
-	boss_shots.append({
-		"p": Vector2(bp.x + boss_size.x * 0.5 + d * 60.0, GROUND_Y * T - 26.0),
-		"v": Vector2(d * (300.0 + rage * 80.0), 0.0),
->>>>>>> 0fcb284f9302396e56a8d845caea2602a4a897d3
 	})
 
 
 func hit_boss() -> void:
 	var bp: Vector2 = boss["p"]
 	boss["hp"] -= 1
-<<<<<<< HEAD
 	audio.sfx("boss_hit")
 	if boss["hp"] > 0:
 		audio.sfx("b_%d" % clampi(cur_level, 0, 5), -6.0, 1.25)
@@ -2884,29 +2440,17 @@ func hit_boss() -> void:
 	boss["stun"] = 0.5
 	boss["charging"] = false
 	boss["wind"] = 0.0
-=======
-	boss["stun"] = boss_stun
-	boss["rush"] = false
-	boss["tele"] = 0.0
-	boss["salvo"] = 0
-	boss["chain"] = 0
->>>>>>> 0fcb284f9302396e56a8d845caea2602a4a897d3
 	boss["vy"] = -300.0
 	boss["on_floor"] = false
 	boss["jvx"] = 0.0
 	score += 500
-<<<<<<< HEAD
 	boss["stun"] = 0.5 if boss["hp"] > 0 else 2.6   # short window after a hit; the killing blow still freezes it
 	burst(bp + BOSS_SIZE * 0.5, Color(1, 0.5, 0.2), 24, 320.0)
-=======
-	burst(bp + boss_size * 0.5, Color(1, 0.5, 0.2), 24, 320.0)
->>>>>>> 0fcb284f9302396e56a8d845caea2602a4a897d3
 	popups.append({"pos": bp + Vector2(0, -30), "text": "HIT! +500", "life": 1.0, "col": Color(1, 0.9, 0.3)})
 	if boss["hp"] <= 0:
 		audio.sfx("boss_die")
 		boss["dying"] = 1.6
 		boss_shots.clear()
-		boss_hazards.clear()
 
 
 ## Steam vents erupt on a timer (each tile has its own phase). A short puff warns you just before.
@@ -3389,7 +2933,6 @@ func _draw() -> void:
 	draw_npcs()
 	draw_sky_and_water()
 	if boss["active"] and not boss["done"]:
-<<<<<<< HEAD
 		# energy barrier: a soft shimmering curtain with drifting sparks, not a hard line
 		var bpulse := 0.5 + 0.5 * sin(t * 4.0)
 		for bi in 8:
@@ -3400,11 +2943,6 @@ func _draw() -> void:
 			draw_circle(Vector2(ARENA_L - 3.0 + sin(t * 3.0 + bk) * 4.0, by2), 2.5, Color(1, 0.9, 0.5, 0.6))
 	draw_boss()
 	draw_roti_weapons()
-=======
-		draw_rect(Rect2(arena_l - 4.0, 0, 6, GROUND_Y * T), Color(1, 0.75, 0.3, 0.35 + 0.15 * sin(t * 6.0)))
-	draw_boss()
-	draw_boss_hazards()
->>>>>>> 0fcb284f9302396e56a8d845caea2602a4a897d3
 	for e in enemies:
 		draw_enemy(e)
 	if not menu_bg():
@@ -3607,22 +3145,11 @@ func animal_bg(i: int) -> Texture2D:
 	return tex
 
 
-func tc(key: String) -> Color:
-	return Color(str(theme[key]))
-
-
 func draw_sky() -> void:
-<<<<<<< HEAD
 	var skyc := tone(th()["sky"])
 	var top: Color = skyc[0]
 	var mid: Color = skyc[1]
 	var bot: Color = skyc[2]
-=======
-	var sky: Array = theme["sky"]
-	var top := Color(str(sky[0]))
-	var mid := Color(str(sky[1]))
-	var bot := Color(str(sky[2]))
->>>>>>> 0fcb284f9302396e56a8d845caea2602a4a897d3
 	var bands := 36
 	var bh := (H * T) / float(bands) + 1.0
 	for i in bands:
@@ -3630,16 +3157,8 @@ func draw_sky() -> void:
 		var c := top.lerp(mid, minf(f * 1.6, 1.0)) if f < 0.625 else mid.lerp(bot, (f - 0.625) / 0.375)
 		draw_rect(Rect2(0, i * (H * T) / float(bands), SCREEN_W, bh), c)
 	# sun
-<<<<<<< HEAD
 	var sun := Vector2(930 - cam_x * 0.03, 250)
 	draw_circle(sun, 90, Color(1, 1, 0.92, 0.35))
-=======
-	var sun := Vector2(930 - cam_x * 0.03, float(theme["sun_y"]))
-	var sc := tc("sun_col")
-	draw_circle(sun, 150, Color(sc.r, sc.g, sc.b, 0.2))
-	draw_circle(sun, 105, Color(sc.r, sc.g, sc.b, 0.38))
-	draw_circle(sun, 70, tc("sun_core"))
->>>>>>> 0fcb284f9302396e56a8d845caea2602a4a897d3
 	# drifting clouds
 	for i in 3:
 		var cx := fposmod(hash01(i + 40) * (SCREEN_W + 400.0) - cam_x * (0.04 + hash01(i) * 0.03) + t * 6.0, SCREEN_W + 400.0) - 200.0
@@ -3994,13 +3513,7 @@ func draw_far_skyline() -> void:
 	var f := 0.15
 	var base := 650.0
 	var start := floori(cam_x * f / 70.0)
-<<<<<<< HEAD
 	var pal := tone(th()["far"])
-=======
-	var pal: Array = []
-	for hx in theme["skyline"]:
-		pal.append(Color(str(hx)))
->>>>>>> 0fcb284f9302396e56a8d845caea2602a4a897d3
 	for i in range(start, start + 21):
 		var bx := i * 70.0 - cam_x * f
 		var bw := 50.0 + hash01(i) * 36.0
@@ -4021,7 +3534,6 @@ func draw_landmarks() -> void:
 	var k0 := floori(cam_x * f / period)
 	for k in range(k0 - 1, k0 + 2):
 		var ox := k * period - cam_x * f
-<<<<<<< HEAD
 		for lm: Array in th()["lm"]:
 			var lx: float = ox + float(lm[1])
 			match str(lm[0]):
@@ -4182,169 +3694,6 @@ func draw_flagpole(x: float, gy: float) -> void:
 	draw_rect(Rect2(x - 16, gy - 26, 32, 26), Color("b8ab95"))
 	var wave := sin(t * 2.0) * 3.0
 	draw_jalur(Vector2(x + 4, gy - 466 + wave * 0.3), 110.0, 62.0)
-=======
-		var lm: String = theme["landmarks"]
-		if lm == "putrajaya":
-			draw_putra_mosque(ox + 700.0, 660.0)
-			draw_seri_wawasan(ox + 1500.0, 660.0)
-			draw_perdana_putra(ox + 2050.0, 660.0)
-		elif lm == "selangor":
-			draw_blue_mosque(ox + 800.0, 660.0)
-			draw_factory(ox + 1500.0, 660.0)
-			draw_factory(ox + 2000.0, 660.0)
-		elif lm == "ns":
-			draw_minang_roof(ox + 760.0, 660.0)
-			draw_hill(ox + 1450.0, 660.0, 380.0, 230.0)
-			draw_minang_roof(ox + 2050.0, 660.0)
-		elif lm == "malacca":
-			draw_famosa(ox + 760.0, 660.0)
-			draw_stadthuys(ox + 1300.0, 660.0)
-			draw_taming_sari(ox + 2000.0, 660.0)
-		else:
-			draw_petronas(ox + 700.0, 660.0)
-			draw_kl_tower(ox + 1500.0, 660.0)
-			draw_merdeka(ox + 2050.0, 660.0)
-
-
-func dome_pts(c: Vector2, rx: float, ry: float) -> PackedVector2Array:
-	var pts := PackedVector2Array()
-	for i in 17:
-		var a := PI + PI * float(i) / 16.0
-		pts.append(c + Vector2(cos(a) * rx, sin(a) * ry))
-	return pts
-
-
-## Putrajaya: the pink-domed Putra Mosque with its tall minaret.
-func draw_putra_mosque(x: float, gy: float) -> void:
-	var wall := Color("f3dfe2")
-	var pink := Color("e79ab8")
-	var pink_d := Color("c97a9a")
-	draw_rect(Rect2(x - 110, gy - 96, 220, 96), wall)
-	draw_rect(Rect2(x - 110, gy - 96, 220, 6), pink_d)
-	for i in 7:
-		draw_rect(Rect2(x - 96 + i * 28, gy - 70, 14, 44), pink_d)
-	draw_colored_polygon(dome_pts(Vector2(x, gy - 96), 76.0, 96.0), pink)
-	for k in range(-2, 3):
-		draw_line(Vector2(x + k * 30.0, gy - 96), Vector2(x + k * 8.0, gy - 186), pink_d, 2.0)
-	draw_line(Vector2(x, gy - 192), Vector2(x, gy - 228), Color("f4f7fb"), 3.0)
-	draw_rect(Rect2(x + 138, gy - 330, 18, 330), wall)
-	draw_rect(Rect2(x + 148, gy - 330, 8, 330), Color("dcc4ca"))
-	draw_rect(Rect2(x + 132, gy - 290, 30, 8), pink_d)
-	draw_colored_polygon(PackedVector2Array([Vector2(x + 135, gy - 330), Vector2(x + 159, gy - 330), Vector2(x + 147, gy - 368)]), pink)
-
-
-## Putrajaya: Seri Wawasan, the cable-stayed bridge with a single mast.
-func draw_seri_wawasan(x: float, gy: float) -> void:
-	var deck_y := gy - 110.0
-	draw_rect(Rect2(x - 300, deck_y, 600, 10), Color("e8e4f0"))
-	draw_rect(Rect2(x - 300, deck_y + 10, 600, 4), Color("b8b0cc"))
-	for px in [-270.0, -150.0, 150.0, 270.0]:
-		draw_rect(Rect2(x + px, deck_y + 14, 12, 110), Color("c9c2d8"))
-	draw_colored_polygon(PackedVector2Array([Vector2(x - 10, deck_y), Vector2(x + 10, deck_y), Vector2(x + 4, gy - 440), Vector2(x - 4, gy - 440)]), Color("f4f1fa"))
-	for i in 8:
-		var cy := gy - 430.0 + i * 14.0
-		draw_line(Vector2(x, cy), Vector2(x - 40.0 - i * 32.0, deck_y), Color("fbfaff"), 2.0)
-		draw_line(Vector2(x, cy), Vector2(x + 40.0 + i * 32.0, deck_y), Color("fbfaff"), 2.0)
-
-
-## Putrajaya: Perdana Putra, the green-domed office of the Prime Minister.
-func draw_perdana_putra(x: float, gy: float) -> void:
-	draw_rect(Rect2(x - 90, gy - 80, 180, 80), Color("e9e2cf"))
-	draw_rect(Rect2(x - 90, gy - 80, 180, 5), Color("c9bfa4"))
-	for i in 6:
-		draw_rect(Rect2(x - 78 + i * 28, gy - 58, 12, 38), Color("b8ae92"))
-	draw_colored_polygon(dome_pts(Vector2(x, gy - 80), 44.0, 58.0), Color("5fae7e"))
-	draw_line(Vector2(x, gy - 138), Vector2(x, gy - 160), Color("f4f7fb"), 3.0)
-
-
-## Selangor: the Sultan Salahuddin Abdul Aziz Shah (Blue) Mosque, big blue dome and four minarets.
-func draw_blue_mosque(x: float, gy: float) -> void:
-	var wall := Color("e8eef6")
-	var blue := Color("3f6fc8")
-	draw_rect(Rect2(x - 120, gy - 100, 240, 100), wall)
-	draw_rect(Rect2(x - 120, gy - 100, 240, 6), blue)
-	for i in 7:
-		draw_rect(Rect2(x - 104 + i * 30, gy - 76, 14, 48), Color("c4d0e4"))
-	draw_colored_polygon(dome_pts(Vector2(x, gy - 100), 84.0, 100.0), blue)
-	for k in range(-2, 3):
-		draw_line(Vector2(x + k * 32.0, gy - 100), Vector2(x + k * 9.0, gy - 196), Color("2a4f9a"), 2.0)
-	draw_line(Vector2(x, gy - 200), Vector2(x, gy - 236), Color("f4f7fb"), 3.0)
-	for mx in [-170.0, -140.0, 140.0, 170.0]:
-		var h := 300.0 if absf(mx) > 150.0 else 250.0
-		draw_rect(Rect2(x + mx - 7, gy - h, 14, h), wall)
-		draw_rect(Rect2(x + mx - 10, gy - h + 40, 20, 6), blue)
-		draw_colored_polygon(PackedVector2Array([Vector2(x + mx - 9, gy - h), Vector2(x + mx + 9, gy - h), Vector2(x + mx, gy - h - 30)]), blue)
-
-
-## Selangor: a factory with stacks and drifting smoke.
-func draw_factory(x: float, gy: float) -> void:
-	draw_rect(Rect2(x - 110, gy - 90, 220, 90), Color("8f939e"))
-	draw_rect(Rect2(x - 110, gy - 90, 220, 6), Color("6c707c"))
-	for i in 5:
-		draw_rect(Rect2(x - 96 + i * 42, gy - 62, 22, 26), Color("c8d4e0"))
-	for sx in [-70.0, 20.0, 70.0]:
-		draw_rect(Rect2(x + sx - 12, gy - 220, 24, 130), Color("a8abb4"))
-		draw_rect(Rect2(x + sx - 12, gy - 220, 24, 10), RED)
-		for k in 4:
-			var ph := fposmod(t * 0.4 + k * 0.25 + sx * 0.01, 1.0)
-			draw_circle(Vector2(x + sx + ph * 40.0, gy - 230.0 - ph * 90.0), 12.0 + ph * 16.0, Color(0.75, 0.75, 0.78, 0.5 * (1.0 - ph)))
-
-
-func draw_hill(x: float, gy: float, w: float, h: float) -> void:
-	var pts := PackedVector2Array()
-	for i in 21:
-		var u := float(i) / 20.0
-		pts.append(Vector2(x - w * 0.5 + u * w, gy - sin(u * PI) * h))
-	pts.append(Vector2(x + w * 0.5, gy))
-	pts.append(Vector2(x - w * 0.5, gy))
-	draw_colored_polygon(pts, Color("6f9a72"))
-	draw_polyline(pts.slice(0, 21), Color("86b088"), 3.0)
-
-
-## Negeri Sembilan: a Minangkabau rumah gadang, the roof curves up into two horns.
-func draw_minang_roof(x: float, gy: float) -> void:
-	draw_rect(Rect2(x - 90, gy - 70, 180, 70), Color("a8683a"))
-	for i in 6:
-		draw_rect(Rect2(x - 80 + i * 30, gy - 60, 16, 56), Color("6e4026"))
-	var roof := PackedVector2Array([
-		Vector2(x - 130, gy - 190), Vector2(x - 100, gy - 130), Vector2(x - 70, gy - 90), Vector2(x - 90, gy - 70),
-		Vector2(x + 90, gy - 70), Vector2(x + 70, gy - 90), Vector2(x + 100, gy - 130), Vector2(x + 130, gy - 190),
-		Vector2(x + 60, gy - 120), Vector2(x, gy - 112), Vector2(x - 60, gy - 120),
-	])
-	draw_colored_polygon(roof, Color("8a2f22"))
-	draw_polyline(roof, Color("e8c060"), 3.0)
-
-
-## Malacca: A Famosa, the old Portuguese gate.
-func draw_famosa(x: float, gy: float) -> void:
-	draw_rect(Rect2(x - 70, gy - 130, 140, 130), Color("c89070"))
-	draw_rect(Rect2(x - 70, gy - 130, 140, 8), Color("a06a4a"))
-	for i in 5:
-		draw_rect(Rect2(x - 70 + i * 32, gy - 146, 22, 16), Color("c89070"))
-	draw_colored_polygon(PackedVector2Array([Vector2(x - 28, gy), Vector2(x - 28, gy - 64)]) + dome_pts(Vector2(x, gy - 64), 28.0, 28.0), Color("3a2a22"))
-	draw_rect(Rect2(x - 28, gy - 64, 56, 64), Color("3a2a22"))
-
-
-## Malacca: the red Stadthuys.
-func draw_stadthuys(x: float, gy: float) -> void:
-	draw_rect(Rect2(x - 150, gy - 110, 300, 110), Color("c8503a"))
-	draw_rect(Rect2(x - 150, gy - 118, 300, 10), Color("8a2f22"))
-	for i in 7:
-		draw_rect(Rect2(x - 130 + i * 40, gy - 90, 18, 40), Color("f0e0c0"))
-		draw_rect(Rect2(x - 130 + i * 40, gy - 90, 18, 40), Color("6a2a18"), false, 2.0)
-	draw_rect(Rect2(x - 22, gy - 56, 44, 56), Color("6a2a18"))
-	draw_colored_polygon(PackedVector2Array([Vector2(x - 30, gy - 118), Vector2(x + 30, gy - 118), Vector2(x, gy - 160)]), Color("f0e0c0"))
-
-
-## Malacca: Menara Taming Sari, the revolving tower with its ring-shaped cabin.
-func draw_taming_sari(x: float, gy: float) -> void:
-	draw_rect(Rect2(x - 8, gy - 360, 16, 360), Color("d8d4c8"))
-	draw_rect(Rect2(x - 22, gy - 24, 44, 24), Color("b8b2a2"))
-	var cab := gy - 210.0 - 70.0 * (0.5 + 0.5 * sin(t * 0.5))
-	draw_rect(Rect2(x - 40, cab, 80, 34), Color("5f8fa8"))
-	draw_rect(Rect2(x - 40, cab, 80, 34), Color("2a4a5a"), false, 3.0)
-	draw_circle(Vector2(x, gy - 366), 8.0, RED)
->>>>>>> 0fcb284f9302396e56a8d845caea2602a4a897d3
 
 
 func draw_petronas(x: float, gy: float) -> void:
@@ -4462,17 +3811,8 @@ func draw_near_buildings() -> void:
 	var f := 0.6
 	var sp := 280.0
 	var start := floori(cam_x * f / sp)
-<<<<<<< HEAD
 	var pal := tone(th()["near"])
 	var signs := ["KOPITIAM", "TEH TARIK", "ROTI CANAI", "NASI LEMAK", "KEDAI RUNCIT", "JALAN ALOR", "MEE REBUS", "CENDOL"]
-=======
-	var pal: Array = []
-	for hx in theme["near"]:
-		pal.append(Color(str(hx)))
-	var signs: Array = theme["signs"]
-	var roof := tc("roof")
-	var roof_hi := tc("roof_hi")
->>>>>>> 0fcb284f9302396e56a8d845caea2602a4a897d3
 	var base := 640.0
 	# brick boundary wall, kerb and rope posts between the buildings
 	draw_rect(Rect2(0, 572, SCREEN_W, 68), Color("a89686"))
@@ -4496,13 +3836,8 @@ func draw_near_buildings() -> void:
 		draw_rect(Rect2(bx, base - bh, bw, bh), c)
 		draw_rect(Rect2(bx, base - bh, bw, bh), c.darkened(0.25), false, 3.0)
 		# tiled roof edge
-<<<<<<< HEAD
 		draw_rect(Rect2(bx - 8, base - bh - 14, bw + 16, 14), Color("9a8a7a"))
 		draw_rect(Rect2(bx - 8, base - bh - 14, bw + 16, 4), Color("b0a090"))
-=======
-		draw_rect(Rect2(bx - 8, base - bh - 14, bw + 16, 14), roof)
-		draw_rect(Rect2(bx - 8, base - bh - 14, bw + 16, 4), roof_hi)
->>>>>>> 0fcb284f9302396e56a8d845caea2602a4a897d3
 		for fl in floors:
 			var fy := base - bh + 14.0 + fl * fh
 			if fl < floors - 1:
@@ -4543,62 +3878,11 @@ func draw_near_buildings() -> void:
 		if hash01(i + 55) > 0.55:
 			draw_rect(Rect2(bx + bw * 0.5, base - bh - 66, 3, 52), Color("d8d4c8"))
 			draw_jalur(Vector2(bx + bw * 0.5 + 3, base - bh - 66), 40.0, 22.0)
-<<<<<<< HEAD
 	# ground band behind the playfield
 	draw_rect(Rect2(0, 626, SCREEN_W, 94), Color(str(th()["ground"])))
-=======
-	# ground band behind the playfield (water on lake levels, so pits look like the lake)
-	if theme["backdrop"] == "lake":
-		draw_lake()
-	elif theme["backdrop"] == "river":
-		draw_river()
-	else:
-		draw_rect(Rect2(0, 626, SCREEN_W, 94), tc("band"))
-
-
-func draw_river() -> void:
-	var w := tc("water")
-	draw_rect(Rect2(0, 626, SCREEN_W, 94), w)
-	draw_rect(Rect2(0, 626, SCREEN_W, 6), w.lightened(0.3))
-	draw_rect(Rect2(0, 672, SCREEN_W, 48), w.darkened(0.2))
-	for i in 22:
-		var wx := fposmod(hash01(i + 500) * (SCREEN_W + 200.0) - cam_x * 0.5 + sin(t + i) * 5.0, SCREEN_W + 200.0) - 100.0
-		draw_rect(Rect2(wx, 640.0 + hash01(i + 550) * 70.0, 20.0 + hash01(i) * 20.0, 3), Color(1, 1, 1, 0.2 + 0.2 * sin(t * 2.0 + i)))
-
-
-## Malacca: little river boats drifting in the monorail slot.
-func draw_boats() -> void:
-	var f := 0.8
-	for i in 4:
-		var bx := fposmod(i * 420.0 - cam_x * f * 0.5 + t * 14.0, SCREEN_W + 300.0) - 150.0
-		var by := 330.0 + (i % 2) * 22.0
-		draw_colored_polygon(PackedVector2Array([Vector2(bx, by), Vector2(bx + 120, by), Vector2(bx + 100, by + 18), Vector2(bx + 20, by + 18)]), Color("6a3a22"))
-		draw_rect(Rect2(bx + 56, by - 54, 4, 54), Color("4a2a18"))
-		draw_colored_polygon(PackedVector2Array([Vector2(bx + 60, by - 54), Vector2(bx + 104, by - 8), Vector2(bx + 60, by - 8)]), Color("f0e0c0") if i % 2 == 0 else RED)
-
-
-func draw_lake() -> void:
-	draw_rect(Rect2(0, 626, SCREEN_W, 94), Color("5fb0d0"))
-	draw_rect(Rect2(0, 626, SCREEN_W, 6), Color("a8dcea"))
-	draw_rect(Rect2(0, 668, SCREEN_W, 52), Color("4a98ba"))
-	for i in 26:
-		var wx := fposmod(hash01(i + 300) * (SCREEN_W + 200.0) - cam_x * 0.5 + sin(t + i) * 6.0, SCREEN_W + 200.0) - 100.0
-		var wy := 640.0 + hash01(i + 350) * 70.0
-		var wa := 0.25 + 0.3 * (0.5 + 0.5 * sin(t * 2.5 + i * 1.7))
-		draw_rect(Rect2(wx, wy, 22.0 + hash01(i) * 22.0, 3), Color(1, 1, 1, wa))
->>>>>>> 0fcb284f9302396e56a8d845caea2602a4a897d3
 
 
 func draw_monorail() -> void:
-	var bd: String = theme["backdrop"]
-	if bd == "lake":
-		draw_bridge_backdrop()
-		return
-	if bd == "none":
-		return
-	if bd == "river":
-		draw_boats()
-		return
 	var f := 0.8
 	var ty := 300.0
 	draw_rect(Rect2(0, ty, SCREEN_W, 10), Color("bdb5a6"))
@@ -4618,22 +3902,6 @@ func draw_monorail() -> void:
 		for w in 6:
 			draw_rect(Rect2(cx + 10 + w * 28, ty - 32, 20, 12), Color("5f8fa8"))
 	draw_colored_polygon(PackedVector2Array([Vector2(tx - 20, ty), Vector2(tx, ty - 40), Vector2(tx, ty)]), RED)
-
-
-## Putrajaya: a long low bridge in the monorail slot, with lamp posts.
-func draw_bridge_backdrop() -> void:
-	var f := 0.8
-	var ty := 300.0
-	draw_rect(Rect2(0, ty, SCREEN_W, 10), Color("e3dcef"))
-	draw_rect(Rect2(0, ty + 10, SCREEN_W, 3), Color("b8b0cc"))
-	var sp := 240.0
-	var start := floori(cam_x * f / sp)
-	for i in range(start, start + 7):
-		var px := i * sp - cam_x * f
-		draw_rect(Rect2(px, ty + 13, 14, 340), Color("c9c2d8"))
-		draw_rect(Rect2(px - 10, ty + 13, 34, 8), Color("ddd7ea"))
-		draw_line(Vector2(px + 7, ty), Vector2(px + 7, ty - 34), Color("a89fc0"), 3.0)
-		draw_circle(Vector2(px + 7, ty - 38), 6.0, Color("ffe9a8"))
 
 
 # --------------------------------------------------------------- world ---
@@ -4656,7 +3924,6 @@ func draw_tiles() -> void:
 			var r := tile_rect(tp)
 			match grid[tp]:
 				"G":
-<<<<<<< HEAD
 					var ter := str(th().get("terrain", "paving"))
 					var gp := r.position
 					if ter == "grass":
@@ -4708,22 +3975,6 @@ func draw_tiles() -> void:
 							draw_rect(Rect2(sx, sy, 3, 2), Color("5d5d66"))
 						if tx % 2 == 0:
 							draw_rect(Rect2(r.position + Vector2(8, 20), Vector2(T - 16, 4)), Color("d9d3c0"))
-=======
-					draw_rect(r, tc("dirt"))
-					draw_rect(Rect2(r.position, Vector2(T, 11)), tc("grass"))
-					draw_rect(Rect2(r.position, Vector2(T, 4)), tc("grass_hi"))
-					if theme["blades"]:
-						for k in 4:
-							var gx := r.position.x + 6.0 + k * 12.0
-							draw_colored_polygon(PackedVector2Array([Vector2(gx, r.position.y + 11), Vector2(gx + 4, r.position.y + 11), Vector2(gx + 2, r.position.y + 17)]), tc("grass"))
-					draw_line(r.position + Vector2(T / 2.0, 22), r.position + Vector2(T / 2.0, T), tc("dirt_seam"), 2.0)
-				"D":
-					draw_rect(r, tc("dirt2"))
-					draw_rect(r, tc("dirt_edge"), false, 2.0)
-					var m := r.position + Vector2(T / 2.0, T / 2.0)
-					draw_polyline(PackedVector2Array([m + Vector2(0, -14), m + Vector2(14, 0), m + Vector2(0, 14), m + Vector2(-14, 0), m + Vector2(0, -14)]), tc("dirt_line"), 2.0)
-					draw_circle(m, 3.0, Color("d9a05f"))
->>>>>>> 0fcb284f9302396e56a8d845caea2602a4a897d3
 				"B":
 					var btex := animal_sprite("tile_brick")
 					if btex != null:
@@ -4949,13 +4200,9 @@ func draw_coins() -> void:
 
 ## The finish line: a food stall mamak with the Jalur Gemilang flying over it.
 func draw_stall() -> void:
-<<<<<<< HEAD
 	if not boss["done"] and state != "cutscene" and state != "win":
 		return    # the stall is the prize: it appears when the boss falls
 	var x := FLAG_X * T + 24.0
-=======
-	var x := flag_x * T + 24.0
->>>>>>> 0fcb284f9302396e56a8d845caea2602a4a897d3
 	var gy := float(GROUND_Y * T)
 	draw_rect(Rect2(x + 108, gy - 330, 5, 330), Color("d8d4c8"))
 	draw_circle(Vector2(x + 110.5, gy - 334), 6, GOLD)
@@ -5134,33 +4381,13 @@ func draw_boss_art() -> void:
 	var o: Vector2 = boss["p"]
 	if boss["dying"] > 0.0:
 		o += Vector2(randf_range(-4, 4), randf_range(-3, 3))
-	if boss["tele"] > 0.0:
-		o.x += randf_range(-3.0, 3.0)
-		txt("!", o + Vector2(40, -26), 40, Color("ff3f5a"))
 	var d: int = boss["dir"]
 	var stunned: bool = boss["stun"] > 0.0
 	var flash := stunned and int(t * 16.0) % 2 == 0
-<<<<<<< HEAD
 	var tint: Array = th()["tint"]
 	var body := Color("f6f6d0") if flash else Color(str(tint[0]))
 	var spike := Color("e8e8b0") if flash else Color(str(tint[1]))
-=======
-	var body := Color("f6f6d0") if flash else boss_body
-	var spike := Color("e8e8b0") if flash else boss_spike
->>>>>>> 0fcb284f9302396e56a8d845caea2602a4a897d3
 	var c := o + Vector2(48, 54)
-	if boss_style != "durian":
-		match boss_style:
-			"warden":
-				draw_boss_warden(o, d, stunned, body, spike)
-			"golem":
-				draw_boss_golem(o, d, stunned, body, spike)
-			"buffalo":
-				draw_boss_buffalo(o, d, stunned, body, spike)
-			"cannon":
-				draw_boss_cannon(o, d, stunned, body, spike)
-		draw_boss_shots()
-		return
 	# feet
 	draw_rect(Rect2(o + Vector2(14, 86), Vector2(28, 10)), WOOD_D)
 	draw_rect(Rect2(o + Vector2(54, 86), Vector2(28, 10)), WOOD_D)
@@ -5170,7 +4397,7 @@ func draw_boss_art() -> void:
 		draw_colored_polygon(PackedVector2Array([c + Vector2(cos(a - 0.14), sin(a - 0.14)) * 40.0, c + Vector2(cos(a), sin(a)) * 58.0, c + Vector2(cos(a + 0.14), sin(a + 0.14)) * 40.0]), spike)
 	draw_circle(c, 44.0, body)
 	draw_circle(c + Vector2(-12, -14), 18.0, body.lightened(0.25))
-	draw_arc(c, 44.0, 0, TAU, 32, spike, 3.0)
+	draw_arc(c, 44.0, 0, TAU, 32, Color("5f7d27"), 3.0)
 	# gold crown
 	var cr := o + Vector2(48, 6)
 	draw_colored_polygon(PackedVector2Array([cr + Vector2(-22, 8), cr + Vector2(-22, -14), cr + Vector2(-11, -2), cr + Vector2(0, -20), cr + Vector2(11, -2), cr + Vector2(22, -14), cr + Vector2(22, 8)]), GOLD)
@@ -5197,7 +4424,6 @@ func draw_boss_art() -> void:
 		draw_colored_polygon(PackedVector2Array([c + Vector2(-22, 14), c + Vector2(22, 14), c + Vector2(16, 32), c + Vector2(-16, 32)]), Color("5a1f1a"))
 		for i in 5:
 			draw_colored_polygon(PackedVector2Array([c + Vector2(-18.0 + i * 9.0, 14), c + Vector2(-10.0 + i * 9.0, 14), c + Vector2(-14.0 + i * 9.0, 22)]), Color.WHITE)
-<<<<<<< HEAD
 
 
 func boss_face(c: Vector2, d: int, stunned: bool, spread := 16.0) -> void:
@@ -5425,58 +4651,11 @@ func draw_boss_cendol() -> void:
 	if stunned:
 		for i in 3:
 			draw_colored_polygon(star_pts(c + Vector2(cos(t * 5.0 + i * 2.1) * 32.0, -62.0 + sin(t * 5.0 + i * 2.1) * 4.0), 6.0), GOLD)
-=======
-	draw_boss_shots()
-
-
-func draw_boss_hazards() -> void:
-	var gy := float(GROUND_Y * T)
-	for h in boss_hazards:
-		var x: float = h["x"]
-		var tele: float = h["tele"]
-		var tt: float = h["t"]
-		var warn := 0.35 + 0.35 * sin(t * 18.0)
-		if tt < tele:
-			var f := tt / tele
-			match h["kind"]:
-				"drop":
-					draw_colored_polygon(ellipse_pts(Vector2(x, gy - 4.0), 26.0, 7.0), Color(1, 0.2, 0.2, warn))
-					draw_line(Vector2(x, 60.0), Vector2(x, gy), Color(1, 0.3, 0.3, 0.12), 2.0)
-				"pillar":
-					draw_rect(Rect2(x - 22.0, gy - 8.0, 44.0, 8.0), Color(1, 0.5, 0.1, warn + 0.2))
-					draw_colored_polygon(ellipse_pts(Vector2(x, gy - 4.0), 22.0 + f * 6.0, 6.0), Color(1, 0.3, 0.1, 0.4))
-				"blast":
-					draw_polyline(ellipse_pts(Vector2(x, gy - 6.0), 55.0 * f + 8.0, 12.0 * f + 3.0), Color(1, 0.3, 0.2, 0.85), 3.0)
-					draw_circle(Vector2(x, lerpf(-40.0, gy - 14.0, f * f)), 11.0, Color("2a2630"))
-			continue
-		match h["kind"]:
-			"drop":
-				var c := Vector2(x, h["y"])
-				if h["skin"] == "durian":
-					for i in 8:
-						var a := float(i) * TAU / 8.0
-						draw_colored_polygon(PackedVector2Array([c + Vector2(cos(a - 0.3), sin(a - 0.3)) * 10.0, c + Vector2(cos(a), sin(a)) * 19.0, c + Vector2(cos(a + 0.3), sin(a + 0.3)) * 10.0]), Color("5f7d27"))
-					draw_circle(c, 13.0, Color("b5c24a"))
-					draw_circle(c + Vector2(-4, -4), 4.0, Color("e8eca0"))
-				else:
-					draw_colored_polygon(PackedVector2Array([c + Vector2(-14, 8), c + Vector2(-10, -10), c + Vector2(6, -14), c + Vector2(15, 2), c + Vector2(8, 13)]), Color("8a7f72"))
-					draw_polyline(PackedVector2Array([c + Vector2(-14, 8), c + Vector2(-10, -10), c + Vector2(6, -14), c + Vector2(15, 2), c + Vector2(8, 13), c + Vector2(-14, 8)]), Color("4a4238"), 2.0)
-			"pillar":
-				var fl := 0.8 + 0.2 * sin(t * 30.0 + x)
-				draw_rect(Rect2(x - 22.0, gy - 230.0, 44.0, 230.0), Color(1, 0.4, 0.1, 0.85 * fl))
-				draw_rect(Rect2(x - 12.0, gy - 230.0, 24.0, 230.0), Color(1, 0.85, 0.3, 0.9 * fl))
-				draw_rect(Rect2(x - 4.0, gy - 230.0, 8.0, 230.0), Color(1, 1, 0.8, 0.9))
-			"blast":
-				var k := (tt - tele) / 0.4
-				draw_colored_polygon(ellipse_pts(Vector2(x, gy - 40.0), 55.0 * (0.7 + 0.3 * k), 55.0), Color(1, 0.5, 0.1, 0.75 * (1.0 - k * 0.5)))
-				draw_colored_polygon(ellipse_pts(Vector2(x, gy - 40.0), 34.0, 34.0), Color(1, 0.9, 0.4, 0.9 * (1.0 - k)))
->>>>>>> 0fcb284f9302396e56a8d845caea2602a4a897d3
 
 
 func draw_boss_shots() -> void:
 	for b in boss_shots:
 		var bp: Vector2 = b["p"]
-<<<<<<< HEAD
 		if b.get("kind", "") == "jelly":
 			for i in 5:
 				var a3 := t * 6.0 + i * 1.3
@@ -5485,164 +4664,11 @@ func draw_boss_shots() -> void:
 			draw_circle(bp + Vector2(-3, -3), 3.5, Color(str(th()["lob"])).lightened(0.5))
 			continue
 		var shc: Array = th()["shot"]
-=======
-		if boss_style == "golem":
-			draw_circle(bp, 15.0, Color(1.0, 0.5, 0.1, 0.35))
-			draw_circle(bp, 10.0, boss_spike)
-			draw_circle(bp, 5.0, Color("fff2b0"))
-			continue
-		if boss_style == "cannon":
-			draw_circle(bp, 11.0, Color("2a2630"))
-			draw_circle(bp + Vector2(-3, -3), 4.0, Color("6a6470"))
-			continue
-		if boss_style == "buffalo":
-			draw_circle(bp, 10.0, Color("e8dcc0"))
-			continue
-		if boss_style == "warden":
-			# glowing cable-pulse orb
-			draw_circle(bp, 15.0, Color(boss_body.r, boss_body.g, boss_body.b, 0.35))
-			draw_circle(bp, 10.0, boss_spike)
-			draw_circle(bp, 5.0, Color.WHITE)
-			continue
->>>>>>> 0fcb284f9302396e56a8d845caea2602a4a897d3
 		for i in 8:
 			var a2 := t * 8.0 + float(i) * TAU / 8.0
 			draw_colored_polygon(PackedVector2Array([bp + Vector2(cos(a2 - 0.3), sin(a2 - 0.3)) * 8.0, bp + Vector2(cos(a2), sin(a2)) * 15.0, bp + Vector2(cos(a2 + 0.3), sin(a2 + 0.3)) * 8.0]), Color(str(shc[1])))
 		draw_circle(bp, 10.0, Color(str(shc[0])))
 		draw_circle(bp + Vector2(-3, -3), 4.0, Color(str(shc[0])).lightened(0.35))
-
-## Smokestack Golem (Selangor): a riveted iron brute with a smoking stack on its back.
-func draw_boss_golem(o: Vector2, d: int, stunned: bool, body: Color, glow: Color) -> void:
-	var w := boss_size.x
-	draw_rect(Rect2(o + Vector2(w * 0.12, boss_size.y - 18), Vector2(w * 0.28, 18)), WOOD_D)
-	draw_rect(Rect2(o + Vector2(w * 0.6, boss_size.y - 18), Vector2(w * 0.28, 18)), WOOD_D)
-	# smokestack
-	var sx := o.x + w * (0.22 if d > 0 else 0.78)
-	draw_rect(Rect2(sx - 9, o.y - 24, 18, 44), Color("6a6e7a"))
-	draw_rect(Rect2(sx - 9, o.y - 24, 18, 7), RED)
-	for k in 3:
-		var ph := fposmod(t * 0.7 + k * 0.33, 1.0)
-		draw_circle(Vector2(sx + ph * 14.0, o.y - 30.0 - ph * 50.0), 9.0 + ph * 12.0, Color(0.7, 0.7, 0.74, 0.55 * (1.0 - ph)))
-	# torso and head
-	draw_rect(Rect2(o + Vector2(w * 0.08, 30), Vector2(w * 0.84, boss_size.y - 46)), body)
-	draw_rect(Rect2(o + Vector2(w * 0.08, 30), Vector2(w * 0.84, 6)), body.lightened(0.25))
-	for i in 5:
-		draw_circle(o + Vector2(w * 0.16 + i * w * 0.17, 42), 3.0, body.darkened(0.35))
-	draw_rect(Rect2(o + Vector2(w * 0.24, 0), Vector2(w * 0.52, 36)), body.lightened(0.1))
-	# furnace belly
-	draw_rect(Rect2(o + Vector2(w * 0.32, 58), Vector2(w * 0.36, 26)), INK)
-	draw_rect(Rect2(o + Vector2(w * 0.36, 62), Vector2(w * 0.28, 18)), glow if not stunned else glow.darkened(0.5))
-	# eyes
-	var ec := glow if boss["active"] and not stunned else Color("8a8a94")
-	draw_rect(Rect2(o + Vector2(w * 0.32 + d * 3.0, 12), Vector2(12, 9)), ec)
-	draw_rect(Rect2(o + Vector2(w * 0.58 + d * 3.0, 12), Vector2(12, 9)), ec)
-	if stunned:
-		for i in 3:
-			draw_colored_polygon(star_pts(o + Vector2(w * 0.5 + cos(t * 5.0 + i * 2.1) * 30.0, -30.0 + sin(t * 5.0 + i * 2.1) * 4.0), 6.0), GOLD)
-
-
-## Buffalo Horn (Negeri Sembilan): a water buffalo with swept-back horns; it charges.
-func draw_boss_buffalo(o: Vector2, d: int, stunned: bool, body: Color, horn: Color) -> void:
-	var w := boss_size.x
-	var h := boss_size.y
-	var f := float(d)                       # which way it faces
-	var cx := o.x + w * 0.5
-	# legs
-	for lx in [0.14, 0.3, 0.62, 0.78]:
-		draw_rect(Rect2(o.x + w * lx - 7, o.y + h - 26, 14, 26), body.darkened(0.3))
-	# body
-	draw_colored_polygon(ellipse_pts(Vector2(cx - f * 8.0, o.y + h * 0.52), w * 0.44, h * 0.34), body)
-	# head, out in front
-	var hc := Vector2(cx + f * w * 0.34, o.y + h * 0.42)
-	draw_colored_polygon(ellipse_pts(hc, 26.0, 24.0), body.lightened(0.08))
-	draw_colored_polygon(ellipse_pts(hc + Vector2(f * 14.0, 10.0), 14.0, 11.0), body.lightened(0.3))
-	# horns sweeping up and back
-	for sgn in [-1.0, 1.0]:
-		var side: float = sgn
-		var root := hc + Vector2(-f * 6.0, -14.0 + side * 4.0)
-		draw_polyline(PackedVector2Array([root, root + Vector2(-f * 14.0, -16.0 + side * 2.0), root + Vector2(-f * 4.0, -34.0 + side * 2.0)]), horn, 6.0)
-	# eye
-	if boss["active"] and not stunned:
-		draw_circle(hc + Vector2(f * 6.0, -6.0), 5.0, Color("ff3f5a"))
-	else:
-		draw_line(hc + Vector2(f * 2.0, -6.0), hc + Vector2(f * 10.0, -6.0), INK, 3.0)
-	if boss["rush"]:
-		for k in 3:
-			draw_line(Vector2(o.x + w * 0.5 - f * (w * 0.5 + 12.0 + k * 14.0), o.y + 24.0 + k * 26.0), Vector2(o.x + w * 0.5 - f * (w * 0.5 + 40.0 + k * 14.0), o.y + 24.0 + k * 26.0), Color(1, 1, 1, 0.6), 3.0)
-	if stunned:
-		for i in 3:
-			draw_colored_polygon(star_pts(Vector2(cx + cos(t * 5.0 + i * 2.1) * 30.0, o.y - 6.0 + sin(t * 5.0 + i * 2.1) * 4.0), 6.0), GOLD)
-
-
-## Portuguese Cannon (Malacca): a wheeled bronze cannon with a gunner's cap.
-func draw_boss_cannon(o: Vector2, d: int, stunned: bool, body: Color, brass: Color) -> void:
-	var w := boss_size.x
-	var h := boss_size.y
-	var f := float(d)
-	var cx := o.x + w * 0.5
-	# wheels
-	for wx in [0.28, 0.72]:
-		var wc := Vector2(o.x + w * wx, o.y + h - 20.0)
-		draw_circle(wc, 20.0, WOOD_D)
-		draw_circle(wc, 14.0, WOOD)
-		draw_circle(wc, 4.0, brass)
-		for k in 4:
-			var a := t * 0.0 + float(k) * PI / 4.0
-			draw_line(wc + Vector2(cos(a), sin(a)) * 14.0, wc - Vector2(cos(a), sin(a)) * 14.0, WOOD_D, 2.0)
-	# carriage and barrel pointing the way it faces
-	draw_rect(Rect2(o + Vector2(w * 0.18, h * 0.42), Vector2(w * 0.64, 22)), WOOD)
-	var muzzle := Vector2(cx + f * w * 0.62, o.y + h * 0.36)
-	draw_line(Vector2(cx - f * w * 0.1, o.y + h * 0.46), muzzle, body, 26.0)
-	draw_line(Vector2(cx - f * w * 0.1, o.y + h * 0.46), muzzle, body.lightened(0.2), 8.0)
-	draw_circle(muzzle, 15.0, brass)
-	draw_circle(muzzle, 9.0, INK)
-	# gunner: round head with a red cap
-	var hc := Vector2(cx - f * w * 0.22, o.y + h * 0.18)
-	draw_circle(hc, 20.0, SKIN)
-	draw_rect(Rect2(hc + Vector2(-20, -22), Vector2(40, 16)), RED)
-	draw_rect(Rect2(hc + Vector2(-22, -10), Vector2(44, 5)), GOLD)
-	if boss["active"] and not stunned:
-		draw_circle(hc + Vector2(f * 7.0, 0), 4.0, INK)
-		draw_line(hc + Vector2(f * 14.0 - 8.0, -9.0), hc + Vector2(f * 14.0 + 2.0, -5.0), INK, 3.0)
-	else:
-		draw_line(hc + Vector2(-8, 0), hc + Vector2(8, 0), INK, 3.0)
-	if stunned:
-		for i in 3:
-			draw_colored_polygon(star_pts(Vector2(cx + cos(t * 5.0 + i * 2.1) * 30.0, o.y - 16.0 + sin(t * 5.0 + i * 2.1) * 4.0), 6.0), GOLD)
-
-
-## Bridge Warden (Putrajaya): a domed guardian with taut cables fanning from its head.
-func draw_boss_warden(o: Vector2, d: int, stunned: bool, body: Color, accent: Color) -> void:
-	# feet
-	draw_rect(Rect2(o + Vector2(14, 86), Vector2(28, 10)), WOOD_D)
-	draw_rect(Rect2(o + Vector2(54, 86), Vector2(28, 10)), WOOD_D)
-	# cables fanning out like the bridge it guards
-	for k in 5:
-		var tx := -6.0 + k * 26.0
-		draw_line(o + Vector2(48, 4), o + Vector2(tx, 70), accent, 3.0)
-	# torso
-	draw_rect(Rect2(o + Vector2(16, 40), Vector2(64, 48)), body)
-	draw_rect(Rect2(o + Vector2(16, 40), Vector2(64, 6)), accent)
-	draw_rect(Rect2(o + Vector2(16, 82), Vector2(64, 6)), accent)
-	draw_circle(o + Vector2(48, 64), 9.0, accent)
-	draw_circle(o + Vector2(48, 64), 4.0, Color.WHITE)
-	# dome head with a finial
-	draw_colored_polygon(dome_pts(o + Vector2(48, 42), 34.0, 38.0), body.lightened(0.1))
-	draw_polyline(dome_pts(o + Vector2(48, 42), 34.0, 38.0), accent, 3.0)
-	draw_line(o + Vector2(48, 4), o + Vector2(48, -14), Color("f4f7fb"), 3.0)
-	draw_circle(o + Vector2(48, -16), 4.0, GOLD)
-	# visor and eyes
-	draw_rect(Rect2(o + Vector2(26, 22), Vector2(44, 14)), INK)
-	if boss["active"] and not stunned:
-		draw_rect(Rect2(o + Vector2(30 + d * 3, 25), Vector2(12, 8)), Color("ff3f5a"))
-		draw_rect(Rect2(o + Vector2(54 + d * 3, 25), Vector2(12, 8)), Color("ff3f5a"))
-	else:
-		draw_line(o + Vector2(30, 29), o + Vector2(42, 29), Color("8a7a9a"), 3.0)
-		draw_line(o + Vector2(54, 29), o + Vector2(66, 29), Color("8a7a9a"), 3.0)
-	if stunned:
-		for i in 3:
-			draw_colored_polygon(star_pts(o + Vector2(48 + cos(t * 5.0 + i * 2.1) * 30.0, -22.0 + sin(t * 5.0 + i * 2.1) * 4.0), 6.0), GOLD)
-
 
 # ------------------------------------------------------------- enemies ---
 
@@ -6820,7 +5846,6 @@ func draw_play_hud() -> void:
 
 
 func draw_hud() -> void:
-<<<<<<< HEAD
 	if state == "story":
 		draw_story()
 		return
@@ -6842,31 +5867,6 @@ func draw_hud() -> void:
 	if boss["active"] and not boss["done"]:
 		var bb := Rect2(420, 126, 440, 24)
 		ui_bar(bb, float(maxi(boss["hp"], 0)) / float(boss["max"]), Color("ff3f5a"), mini(int(boss["max"]), 12))
-=======
-	draw_rect(Rect2(0, 0, SCREEN_W, 52), WOOD_D)
-	draw_rect(Rect2(0, 0, SCREEN_W, 4), Color("a86a3a"))
-	draw_rect(Rect2(0, 49, SCREEN_W, 3), GOLD)
-	txt("MARKAH", Vector2(30, 22), 16, Color("ffd9a0"))
-	txt("%06d" % score, Vector2(30, 46), 26, Color.WHITE)
-	txt("MAKANAN", Vector2(260, 22), 16, Color("ffe14a"))
-	txt("x %02d" % coin_count, Vector2(260, 46), 26, Color.WHITE)
-	txt("NEGERI", Vector2(500, 22), 16, Color("b8e6a0"))
-	txt(str(levels[cur_level]["name"]).to_upper(), Vector2(500, 46), 26, Color.WHITE)
-	txt("MASA", Vector2(800, 22), 16, Color("9ad8ff"))
-	txt("%03d" % maxi(0, int(time_left)), Vector2(800, 46), 26, Color.WHITE)
-	txt("NYAWA", Vector2(990, 22), 16, Color("ff9a9a"))
-	txt("x %d" % maxi(lives, 0), Vector2(990, 46), 26, Color.WHITE)
-
-	# boss health bar
-	if boss["active"] and not boss["done"]:
-		var bw := 420.0
-		var bx := (SCREEN_W - bw) * 0.5
-		txt(boss_name, Vector2(bx, 82), 18, Color("ff6a7a"), HORIZONTAL_ALIGNMENT_CENTER, bw)
-		draw_rect(Rect2(bx - 3, 90, bw + 6, 20), Color(0, 0, 0, 0.7))
-		draw_rect(Rect2(bx, 93, bw * float(maxi(boss["hp"], 0)) / boss_hp, 14), Color("ff3f5a"))
-		for i in range(1, boss_hp):
-			draw_rect(Rect2(bx + bw * i / boss_hp - 1, 93, 2, 14), Color(0, 0, 0, 0.8))
->>>>>>> 0fcb284f9302396e56a8d845caea2602a4a897d3
 
 	if state == "play":   # pause button (also reachable with Esc / P)
 		var pb := pause_btn()
@@ -6919,11 +5919,7 @@ func draw_hud() -> void:
 		for i in range(first, mini(first + PER_PAGE, levels.size())):
 			var r := card_rect(i)
 			var lv: Dictionary = levels[i]
-<<<<<<< HEAD
 			var open: bool = is_level_unlocked(i)
-=======
-			var open: bool = level_playable(i)
->>>>>>> 0fcb284f9302396e56a8d845caea2602a4a897d3
 			var sel := i == menu_sel
 			var pop := 1.0 + (0.04 * (0.5 + 0.5 * sin(t * 6.0)) if sel else 0.0)
 			var rr := Rect2(r.get_center() - r.size * pop * 0.5, r.size * pop)
@@ -6950,7 +5946,6 @@ func draw_hud() -> void:
 	elif state == "over":
 		draw_rect(Rect2(0, 0, SCREEN_W, 720), Color(0.2, 0.05, 0.02, 0.7))
 		draw_mamak(Vector2(640, 520), 4.0, 1.0, 0.0, "dizzy", false, false, true)
-<<<<<<< HEAD
 		txt("GAME OVER!", Vector2(0, 170), 90, Color("ff6a5a"), HORIZONTAL_ALIGNMENT_CENTER, SCREEN_W)
 		txt("Score %06d  -  ENTER: try again     M: menu" % score, Vector2(0, 230), 30, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, SCREEN_W)
 
@@ -7841,14 +6836,6 @@ func draw_help() -> void:
 		draw_colored_polygon(PackedVector2Array([m + Vector2(d * 18, 0), m + Vector2(-d * 18, -34), m + Vector2(-d * 18, 34)]), GOLD if can else Color(1, 1, 1, 0.2))
 	txt("PAGE %d / %d" % [help_page + 1, HELP_TITLES.size()], Vector2(0, 672), 26, Color("ffe14a"), HORIZONTAL_ALIGNMENT_CENTER, SCREEN_W)
 	txt("LEFT / RIGHT: page     ESC: back", Vector2(0, 704), 20, Color(1, 1, 1, 0.85), HORIZONTAL_ALIGNMENT_CENTER, SCREEN_W)
-=======
-		txt("TAMAT!", Vector2(0, 170), 90, Color("ff6a5a"), HORIZONTAL_ALIGNMENT_CENTER, SCREEN_W)
-		txt("Markah %06d  -  ENTER: cuba lagi     M: menu" % score, Vector2(0, 230), 30, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, SCREEN_W)
-	elif state == "win":
-		txt("Markah %06d   -   Makanan %d" % [score, coin_count], Vector2(0, 640), 30, CREAM, HORIZONTAL_ALIGNMENT_CENTER, SCREEN_W)
-		var again := "ENTER: level seterusnya" if has_next_level() else "ENTER: main lagi"
-		txt(again + "     M: menu", Vector2(0, 685), 22, Color(1, 1, 1, 0.85), HORIZONTAL_ALIGNMENT_CENTER, SCREEN_W)
->>>>>>> 0fcb284f9302396e56a8d845caea2602a4a897d3
 
 
 # ------------------------------------------------------------- cutscene ---
@@ -8137,7 +7124,7 @@ func update_cutscene(dt: float) -> void:
 	cut_t += dt
 	p_face = 1
 	p_vel = Vector2.ZERO
-	var stall_x := flag_x * T + 36.0
+	var stall_x := FLAG_X * T + 36.0
 	p_pos.x = move_toward(p_pos.x, stall_x, 140.0 * dt)
 	p_pos.y = move_toward(p_pos.y, float(GROUND_Y * T) - PLAYER_SIZE.y, 900.0 * dt)
 	p_on_floor = true

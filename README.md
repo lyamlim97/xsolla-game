@@ -1,12 +1,6 @@
 # Neo KL Runner
 
-<<<<<<< HEAD
 A platformer set in Malaysia. Chase King Durian across 6 Malaysian regions (Kuala Lumpur, Genting Highlands, Sarawak, Sabah, Penang, and Melaka), collect regional delicacies, defeat enemy minions, and battle regional bosses at the end of each stage. Built with Godot 4.
-=======
-A Mario-style platformer set in Malaysia. Run, jump and stomp through levels themed on the states and Federal Territories, collect food, and beat a boss at the end of each level. Built with Godot 4.
-
-Four levels are playable so far: Kuala Lumpur, Selangor, Negeri Sembilan and Malacca. The rest show as locked.
->>>>>>> 0fcb284f9302396e56a8d845caea2602a4a897d3
 
 ## Run the game
 
@@ -29,7 +23,6 @@ godot --path path/to/xsolla-game
 | Action | Keys |
 |---|---|
 | Move | Arrow keys or A / D |
-<<<<<<< HEAD
 | Jump (press again in the air to double jump) | Space, Up, or W |
 | Run | Shift |
 | Melee Swing (slow recharge) | Z |
@@ -50,21 +43,6 @@ Touch controls appear automatically on touch screens. Key bindings can be custom
 - **Lives & Timer**: Start with 3 lives and 2:30 per level. Checkpoints save your progress along the stage.
 - **Boss Fights**: Defeat the 5 Regional Generals (Monkey, Strawberry, Crocodile, Rafflesia, Wok) and the Overlord King Durian with Swing (Z), Roti (X), or Dash (C) to open the finish line.
 - **Profiles**: Best scores, foods collected, and cleared levels are automatically saved to your profile.
-=======
-| Jump (press again in the air to double jump) | Space, Up, W or Z |
-| Run | Shift or X |
-| Dash (unlocked at the first checkpoint) | C or K |
-| Menu | Arrow keys to choose, Enter or Space to play, Esc to go back |
-
-Touch controls appear automatically on touch screens.
-
-## How to play
-
-- Stomp enemies by landing on them from above. Touching them from the side hurts.
-- Hit `?` blocks from below for food and power-ups: shield, speed and magnet.
-- Reach the end of the level to fight the boss. Stomp it (or dash into it) to damage it. Each boss has its own attacks and a signature skill that shows a warning first, so move out of the marked area.
-- Beating a boss opens the portal. Finishing a level unlocks the next one, and your progress is saved.
->>>>>>> 0fcb284f9302396e56a8d845caea2602a4a897d3
 
 ## Settings
 

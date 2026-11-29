@@ -2,7 +2,6 @@ extends Node
 ## Player settings: rebindable keys, volume, mute, god mode.
 ## Keys / volume / mute are saved to user://settings.cfg. The screens are drawn by main.gd.
 
-<<<<<<< HEAD
 const PATH := "user://settings.cfg"
 const MAX_KEYS := 4
 const VERSION := 5   # bump when default keys change: older saved keys are then ignored
@@ -32,29 +31,12 @@ var binds := {}
 var volume := 20
 var muted := false
 var god_mode := false   # read by main.gd: no damage from enemies or shots (not saved)
-=======
-var gear: Button
-var panel: PanelContainer
-var slider: HSlider
-var value_label: Label
-var mute_box: CheckBox
-var god_box: CheckBox
-var god_mode := false   # read by main.gd: no damage from enemies or shots
-var unlock_all := false  # read by main.gd: every built level can be started
-var unlock_box: CheckBox
->>>>>>> 0fcb284f9302396e56a8d845caea2602a4a897d3
 
 
 func _ready() -> void:
 	reset_keys(false)
 	load_settings()
 	apply_audio()
-
-	unlock_box = CheckBox.new()
-	unlock_box.text = "Unlock all levels"
-	unlock_box.focus_mode = Control.FOCUS_NONE
-	unlock_box.toggled.connect(func(on: bool) -> void: unlock_all = on)
-	box.add_child(unlock_box)
 
 
 func reset_keys(write := true) -> void:

@@ -1,93 +1,127 @@
-extends CanvasLayer
-## Settings gear (top right) with a master volume slider. Drives the Master audio bus.
+extends Node
+## Player settings: rebindable keys, volume, mute, god mode.
+## Keys / volume / mute are saved to user://settings.cfg. The screens are drawn by main.gd.
 
-var gear: Button
-var panel: PanelContainer
-var slider: HSlider
-var value_label: Label
-var mute_box: CheckBox
-var god_box: CheckBox
-var god_mode := false   # read by main.gd: no damage from enemies or shots
+const PATH := "user://settings.cfg"
+const MAX_KEYS := 4
+const VERSION := 5   # bump when default keys change: older saved keys are then ignored
+const ACTIONS: Array[String] = ["left", "right", "jump", "run", "dash", "throw", "scoop", "pause"]
+const LABELS := {
+	"left": "Move Left",
+	"right": "Move Right",
+	"jump": "Jump (again in air = double jump)",
+	"run": "Run",
+	"dash": "Tarik Dash (pick up first)",
+	"throw": "Throw Roti (pick up roti first)",
+	"scoop": "Melee Swing (slow recharge)",
+	"pause": "Pause  (Esc always works)",
+}
+const DEFAULTS := {
+	"left": [KEY_LEFT, KEY_A],
+	"right": [KEY_RIGHT, KEY_D],
+	"jump": [KEY_SPACE, KEY_UP, KEY_W],
+	"run": [KEY_SHIFT],
+	"dash": [KEY_C],
+	"throw": [KEY_X],
+	"scoop": [KEY_Z],
+	"pause": [KEY_P],
+}
+
+var binds := {}
+var volume := 20
+var muted := false
+var god_mode := false   # read by main.gd: no damage from enemies or shots (not saved)
 
 
 func _ready() -> void:
-	layer = 10
-
-	gear = Button.new()
-	gear.text = "⚙"
-	gear.focus_mode = Control.FOCUS_NONE
-	gear.add_theme_font_size_override("font_size", 26)
-	gear.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	gear.offset_left = -56
-	gear.offset_right = -8
-	gear.offset_top = 4
-	gear.offset_bottom = 48
-	gear.pressed.connect(func() -> void: panel.visible = not panel.visible)
-	add_child(gear)
-
-	panel = PanelContainer.new()
-	panel.visible = false
-	panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	panel.offset_left = -300
-	panel.offset_right = -8
-	panel.offset_top = 56
-	add_child(panel)
-
-	var margin := MarginContainer.new()
-	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 14)
-	panel.add_child(margin)
-
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 10)
-	margin.add_child(box)
-
-	var title := Label.new()
-	title.text = "SETTINGS"
-	box.add_child(title)
-
-	var row := HBoxContainer.new()
-	box.add_child(row)
-	var lbl := Label.new()
-	lbl.text = "Volume"
-	lbl.custom_minimum_size.x = 70
-	row.add_child(lbl)
-	slider = HSlider.new()
-	slider.min_value = 0
-	slider.max_value = 100
-	slider.step = 1
-	slider.value = 100
-	slider.focus_mode = Control.FOCUS_NONE
-	slider.custom_minimum_size = Vector2(120, 24)
-	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	slider.value_changed.connect(_on_volume_changed)
-	row.add_child(slider)
-	value_label = Label.new()
-	value_label.text = "100"
-	value_label.custom_minimum_size.x = 36
-	value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	row.add_child(value_label)
-
-	mute_box = CheckBox.new()
-	mute_box.text = "Mute"
-	mute_box.focus_mode = Control.FOCUS_NONE
-	mute_box.toggled.connect(func(on: bool) -> void: AudioServer.set_bus_mute(0, on))
-	box.add_child(mute_box)
-
-	god_box = CheckBox.new()
-	god_box.text = "God mode (no damage)"
-	god_box.focus_mode = Control.FOCUS_NONE
-	god_box.toggled.connect(func(on: bool) -> void: god_mode = on)
-	box.add_child(god_box)
+	reset_keys(false)
+	load_settings()
+	apply_audio()
 
 
-func _on_volume_changed(v: float) -> void:
-	value_label.text = str(int(v))
-	AudioServer.set_bus_volume_db(0, linear_to_db(v / 100.0))
+func reset_keys(write := true) -> void:
+	for a: String in ACTIONS:
+		binds[a] = DEFAULTS[a].duplicate()
+	if write:
+		save_settings()
 
 
-## True if a screen position is over the gear or the open panel (so the game ignores that click).
-func blocks(pos: Vector2) -> bool:
-	if gear.get_global_rect().has_point(pos):
-		return true
-	return panel.visible and panel.get_global_rect().has_point(pos)
+## True while any key bound to the action is held.
+func down(action: String) -> bool:
+	for k: int in binds[action]:
+		if Input.is_key_pressed(k):
+			return true
+	return false
+
+
+## True if this keycode is bound to the action (for one-shot key events).
+func matches(action: String, keycode: int) -> bool:
+	return keycode in binds[action]
+
+
+func key_text(action: String) -> String:
+	var names: Array[String] = []
+	for k: int in binds[action]:
+		names.append(OS.get_keycode_string(k))
+	return "  /  ".join(names)
+
+
+## The new key becomes the action's primary key; it is taken away from any other action.
+func rebind(action: String, code: int) -> void:
+	for a: String in ACTIONS:
+		var kept: Array = binds[a].filter(func(k: int) -> bool: return k != code)
+		if kept.is_empty() and a != action:
+			for d: int in DEFAULTS[a]:   # never leave an action without a key
+				if d != code:
+					kept.append(d)
+					break
+		binds[a] = kept
+	var mine: Array = [code]
+	mine.append_array(binds[action])
+	binds[action] = mine.slice(0, MAX_KEYS)
+	save_settings()
+
+
+func set_volume(v: int) -> void:
+	volume = clampi(v, 0, 100)
+	apply_audio()
+	save_settings()
+
+
+func set_muted(m: bool) -> void:
+	muted = m
+	apply_audio()
+	save_settings()
+
+
+func apply_audio() -> void:
+	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(volume / 100.0, 0.0001)))
+	AudioServer.set_bus_mute(0, muted)
+
+
+func save_settings() -> void:
+	var cf := ConfigFile.new()
+	cf.set_value("audio", "volume", volume)
+	cf.set_value("meta", "version", VERSION)
+	for a: String in ACTIONS:
+		cf.set_value("keys", a, binds[a])
+	cf.save(PATH)
+
+
+func load_settings() -> void:
+	var cf := ConfigFile.new()
+	if cf.load(PATH) != OK:
+		return
+	volume = clampi(int(cf.get_value("audio", "volume", 20)), 0, 100)
+	muted = false   # mute is not remembered: every launch starts with sound, at the saved volume
+	if int(cf.get_value("meta", "version", 1)) < VERSION:
+		return   # old key layout: keep the new defaults
+	for a: String in ACTIONS:
+		var saved: Variant = cf.get_value("keys", a, null)
+		if saved is Array:
+			var keys: Array = []
+			for k: Variant in saved:
+				if k is int and keys.size() < MAX_KEYS:
+					keys.append(k)
+			if not keys.is_empty():
+				binds[a] = keys
